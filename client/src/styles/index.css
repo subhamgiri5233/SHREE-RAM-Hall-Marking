@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid #c6a75e;
+    outline-offset: 2px;
+  }
+
+  /* Prevent jarring browser focus box around clicked Recharts SVG sectors/bars */
+  .recharts-wrapper,
+  .recharts-wrapper:focus,
+  .recharts-wrapper:focus-visible,
+  .recharts-surface,
+  .recharts-surface:focus,
+  .recharts-surface:focus-visible,
+  .recharts-layer,
+  .recharts-layer:focus,
+  .recharts-layer:focus-visible,
+  .recharts-pie-sector,
+  .recharts-pie-sector path,
+  .recharts-pie-sector path:focus,
+  .recharts-pie-sector path:focus-visible,
+  .recharts-sector:focus,
+  .recharts-sector:focus-visible {
+    outline: none !important;
+  }
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.3);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.5);
+}
+
+/* Dedicated Thermal & A4 Receipt Printing Rules */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .printable-receipt {
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 auto !important;
+    page-break-inside: auto;
+  }
+
+  .printable-receipt table tr {
+    page-break-inside: avoid;
+  }
+
+  .printable-receipt[data-paper='58mm'] {
+    width: 54mm !important;
+    font-size: 9px !important;
+    padding: 2mm !important;
+  }
+
+  .printable-receipt[data-paper='80mm'] {
+    width: 74mm !important;
+    font-size: 11px !important;
+    padding: 3mm !important;
+  }
+
+  .printable-receipt[data-paper='A4'] {
+    width: 190mm !important;
+    font-size: 12px !important;
+    padding: 10mm !important;
+  }
+}
+
+@page {
+  margin: 2mm;
+}

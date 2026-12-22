@@ -1,0 +1,653 @@
+import {
+  calculateDueInPaise,
+  calculateReceipt,
+  derivePaymentStatus,
+  LEDGER_TRANSACTION_TYPES,
+  PAYMENT_STATUS,
+  PERMISSIONS,
+  RECEIPT_STATUS,
+  USER_ROLES,
+  type DiscountInput,
+  type ReceiptDTO,
+} from '@shree-ram/shared';
+import {
+  CategoryModel,
+  CustomerModel,
+  LedgerEntryModel,
+  PaymentAllocationModel,
+  ReceiptModel,
+  ServiceModel,
+  type IReceipt,
+} from '../../database/models/index.js';
+import { withTransaction } from '../../database/connection.js';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '../../errors/AppError.js';
+import { hasPermission, type AuthUserContext } from '../../middleware/index.js';
+import { generateReceiptNumber } from '../../services/counter.service.js';
+import { recordAudit } from '../../services/audit.service.js';
+import { getOrCreateShopSettings } from '../settings/settings.routes.js';
+import { recordPaymentWithinSession } from '../payments/payments.service.js';
+import { toObjectId } from '../../utils/http.js';
+
+export function toReceiptDTO(r: any): ReceiptDTO {
+  return {
+    id: String(r._id),
+    receiptNumber: r.receiptNumber ?? null,
+    customerId: r.customerId ? String(r.customerId) : null,
+    customerSnapshot: r.customerSnapshot,
+    shopSnapshot: r.shopSnapshot,
+    salespersonSnapshot: r.salespersonSnapshot,
+    items: (r.items ?? []).map((item: any) => ({
+      ...item,
+      serviceId: String(item.serviceId),
+      categoryId: String(item.categoryId),
+    })),
+    subtotalInPaise: r.subtotalInPaise,
+    itemDiscountTotalInPaise: r.itemDiscountTotalInPaise ?? 0,
+    overallDiscountType: r.overallDiscountType ?? null,
+    overallDiscountValue: r.overallDiscountValue ?? 0,
+    overallDiscountInPaise: r.overallDiscountInPaise ?? 0,
+    discountInPaise: r.discountInPaise ?? 0,
+    taxInPaise: r.taxInPaise ?? 0,
+    grandTotalInPaise: r.grandTotalInPaise,
+    paidAmountInPaise: r.paidAmountInPaise ?? 0,
+    creditAdjustmentInPaise: r.creditAdjustmentInPaise ?? 0,
+    dueAmountInPaise: r.dueAmountInPaise,
+    paymentStatus: r.paymentStatus,
+    receiptStatus: r.receiptStatus,
+    dueDate: r.dueDate ? new Date(r.dueDate).toISOString() : null,
+    customerReference: r.customerReference ?? '',
+    notes: r.notes ?? '',
+    finalizedAt: r.finalizedAt ? new Date(r.finalizedAt).toISOString() : null,
+    voidedAt: r.voidedAt ? new Date(r.voidedAt).toISOString() : null,
+    voidReason: r.voidReason ?? null,
+    reprintCount: r.reprintCount ?? 0,
+    createdAt: new Date(r.createdAt).toISOString(),
+    updatedAt: new Date(r.updatedAt).toISOString(),
+  };
+}
+
+interface BuildReceiptItemsInput {
+  items: Array<{
+    serviceId: string;
+    quantity: number | string;
+    overridePriceInPaise?: number;
+    priceOverrideReason?: string;
+    discount?: DiscountInput | null;
+    taxRateBps?: number;
+  }>;
+  overallDiscount?: DiscountInput | null;
+}
+
+async function resolveAuthoritativeReceiptCalculation(
+  input: BuildReceiptItemsInput,
+  actor: AuthUserContext,
+) {
+  const settings = await getOrCreateShopSettings();
+  const canDiscount =
+    actor.role === USER_ROLES.OWNER ||
+    hasPermission(actor, PERMISSIONS.RECEIPTS_DISCOUNT_APPLY) ||
+    settings.allowEmployeeDiscounts;
+  const canOverridePrice =
+    actor.role === USER_ROLES.OWNER ||
+    hasPermission(actor, PERMISSIONS.RECEIPTS_PRICE_OVERRIDE) ||
+    settings.allowEmployeePriceOverrides;
+
+  if (input.overallDiscount && input.overallDiscount.value > 0 && !canDiscount) {
+    throw new ForbiddenError('You are not authorized to apply discounts.');
+  }
+
+  const serviceIds = input.items.map((i) => toObjectId(i.serviceId, 'serviceId'));
+  const services = await ServiceModel.find({
+    _id: { $in: serviceIds },
+    archivedAt: null,
+  }).lean();
+  const svcMap = new Map(services.map((s) => [String(s._id), s]));
+
+  const categoryIds = [...new Set(services.map((s) => String(s.categoryId)))].map((id) =>
+    toObjectId(id),
+  );
+  const categories = await CategoryModel.find({ _id: { $in: categoryIds } })
+    .select('name isActive')
+    .lean();
+  const catMap = new Map(categories.map((c) => [String(c._id), c]));
+
+  const calcLines = [];
+  const snapshotsMeta = [];
+
+  for (const raw of input.items) {
+    const svc = svcMap.get(String(raw.serviceId));
+    if (!svc) throw new NotFoundError('One or more selected services no longer exist.');
+    if (!svc.isActive) {
+      throw new BadRequestError(`Service "${svc.name}" is currently inactive.`);
+    }
+    const cat = catMap.get(String(svc.categoryId));
+    if (!cat) throw new NotFoundError(`Category missing for service "${svc.name}".`);
+
+    const qtyStr = String(raw.quantity).trim();
+    const qtyNum = Number(qtyStr);
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+      throw new BadRequestError(`Invalid quantity for service "${svc.name}".`);
+    }
+    if (!svc.allowDecimalQuantity && !Number.isInteger(qtyNum)) {
+      throw new BadRequestError(`Service "${svc.name}" does not allow decimal quantities.`);
+    }
+    if (svc.minimumQuantity && qtyNum < svc.minimumQuantity) {
+      throw new BadRequestError(
+        `Minimum quantity for "${svc.name}" is ${svc.minimumQuantity}.`,
+      );
+    }
+    if (svc.maximumQuantity && qtyNum > svc.maximumQuantity) {
+      throw new BadRequestError(
+        `Maximum quantity for "${svc.name}" is ${svc.maximumQuantity}.`,
+      );
+    }
+
+    let unitPrice = svc.priceInPaise;
+    let priceOverridden = false;
+    let priceOverrideReason = '';
+
+    if (raw.overridePriceInPaise !== undefined && raw.overridePriceInPaise !== svc.priceInPaise) {
+      if (!canOverridePrice) {
+        throw new ForbiddenError('You are not authorized to override service prices.');
+      }
+      if (!raw.priceOverrideReason || raw.priceOverrideReason.trim().length < 3) {
+        throw new BadRequestError(
+          `A reason is required to override the price for "${svc.name}".`,
+        );
+      }
+      unitPrice = raw.overridePriceInPaise;
+      priceOverridden = true;
+      priceOverrideReason = raw.priceOverrideReason.trim();
+    }
+
+    if (raw.discount && raw.discount.value > 0 && !canDiscount) {
+      throw new ForbiddenError('You are not authorized to apply item discounts.');
+    }
+
+    const effectiveTaxRateBps =
+      svc.taxConfiguration?.enabled
+        ? svc.taxConfiguration.rateBps
+        : settings.taxConfiguration?.enabled
+          ? settings.taxConfiguration.rateBps
+          : 0;
+
+    calcLines.push({
+      unitPriceInPaise: unitPrice,
+      quantity: qtyStr,
+      discount: raw.discount ?? null,
+      taxRateBps: effectiveTaxRateBps,
+    });
+
+    snapshotsMeta.push({
+      serviceId: svc._id,
+      serviceNameSnapshot: svc.name,
+      serviceCodeSnapshot: svc.code,
+      categoryId: cat._id,
+      categoryNameSnapshot: cat.name,
+      billingUnitSnapshot: svc.billingUnit,
+      quantity: qtyStr,
+      unitPriceInPaise: unitPrice,
+      originalPriceInPaise: svc.priceInPaise,
+      priceOverridden,
+      priceOverrideReason,
+      discountType: raw.discount?.type ?? null,
+      discountValue: raw.discount?.value ?? 0,
+      taxRateBps: effectiveTaxRateBps,
+    });
+  }
+
+  const calc = calculateReceipt({
+    lines: calcLines,
+    overallDiscount: input.overallDiscount ?? null,
+  });
+
+  const items = snapshotsMeta.map((meta, idx) => ({
+    ...meta,
+    discountInPaise: calc.lines[idx].discountInPaise,
+    taxInPaise: calc.lines[idx].taxInPaise,
+    grossLineTotalInPaise: calc.lines[idx].grossLineTotalInPaise,
+    lineTotalInPaise: calc.lines[idx].lineTotalInPaise,
+  }));
+
+  return { settings, items, calc };
+}
+
+export async function createReceipt(input: any, actor: AuthUserContext, requestId: string) {
+  const idempotencyKey = input.idempotencyKey;
+  if (idempotencyKey) {
+    const existing = await ReceiptModel.findOne({ idempotencyKey }).lean();
+    if (existing) {
+      return { receipt: toReceiptDTO(existing), idempotentReplay: true };
+    }
+  }
+
+  const { settings, items, calc } = await resolveAuthoritativeReceiptCalculation(input, actor);
+
+  let customerId = null;
+  let customerSnapshot = {
+    customerCode: '',
+    name: input.walkInCustomer?.name?.trim() || 'Walk-in Customer',
+    businessName: '',
+    address: input.walkInCustomer?.address?.trim() || '',
+    phone: input.walkInCustomer?.phone?.trim() || '',
+    email: input.walkInCustomer?.email?.trim() || '',
+  };
+
+  if (input.customerId) {
+    const cust = await CustomerModel.findById(toObjectId(input.customerId, 'customerId')).lean();
+    if (!cust) throw new NotFoundError('Selected customer not found.');
+    customerId = cust._id;
+    customerSnapshot = {
+      customerCode: cust.customerCode,
+      name: cust.name,
+      businessName: cust.businessName,
+      address: cust.address,
+      phone: cust.phone,
+      email: cust.email,
+    };
+  }
+
+  const payments = input.saveAsDraft ? [] : (input.payments ?? []);
+  const totalInitialPayment = payments.reduce(
+    (sum: number, p: { amountInPaise: number }) => sum + p.amountInPaise,
+    0,
+  );
+  if (totalInitialPayment > calc.grandTotalInPaise) {
+    throw new BadRequestError(
+      'Total payment amount cannot exceed the receipt grand total.',
+      undefined,
+      'OVERPAYMENT_BLOCKED',
+    );
+  }
+
+  const shopSnapshot = {
+    shopName: settings.shopName,
+    address: settings.address,
+    phone: settings.phone,
+    email: settings.email,
+    optionalGSTIN: settings.optionalGSTIN,
+    receiptLogo: settings.receiptLogo,
+    footerMessage: settings.footerMessage,
+    paperWidth: settings.paperWidth,
+    receiptFieldConfiguration: settings.receiptFieldConfiguration,
+  };
+
+  const salespersonSnapshot = {
+    id: actor.id,
+    name: actor.name,
+    username: actor.username,
+  };
+
+  const defaultDueDate =
+    input.dueDate
+      ? new Date(input.dueDate)
+      : settings.defaultDueDays > 0
+        ? new Date(Date.now() + settings.defaultDueDays * 86400000)
+        : null;
+
+  const createdReceipt = await withTransaction(async (session) => {
+    const now = new Date();
+    const isFinalized = !input.saveAsDraft;
+    const receiptNumber = isFinalized
+      ? await generateReceiptNumber(settings.receiptPrefix, settings.timezone, session, now)
+      : null;
+
+    const [receipt] = await ReceiptModel.create(
+      [
+        {
+          receiptNumber,
+          customerId,
+          customerSnapshot,
+          shopSnapshot,
+          salespersonSnapshot,
+          items,
+          subtotalInPaise: calc.subtotalInPaise,
+          itemDiscountTotalInPaise: calc.itemDiscountTotalInPaise,
+          overallDiscountType: input.overallDiscount?.type ?? null,
+          overallDiscountValue: input.overallDiscount?.value ?? 0,
+          overallDiscountInPaise: calc.overallDiscountInPaise,
+          discountInPaise: calc.discountInPaise,
+          taxInPaise: calc.taxInPaise,
+          grandTotalInPaise: calc.grandTotalInPaise,
+          paidAmountInPaise: 0,
+          creditAdjustmentInPaise: 0,
+          dueAmountInPaise: calc.grandTotalInPaise,
+          paymentStatus:
+            calc.grandTotalInPaise === 0 ? PAYMENT_STATUS.PAID : PAYMENT_STATUS.UNPAID,
+          receiptStatus: isFinalized ? RECEIPT_STATUS.FINALIZED : RECEIPT_STATUS.DRAFT,
+          dueDate: defaultDueDate,
+          customerReference: input.customerReference ?? '',
+          notes: input.notes ?? '',
+          createdBy: toObjectId(actor.id),
+          finalizedAt: isFinalized ? now : null,
+          ...(idempotencyKey ? { idempotencyKey } : {}),
+        },
+      ],
+      { session },
+    );
+
+    if (isFinalized && customerId) {
+      await LedgerEntryModel.create(
+        [
+          {
+            customerId,
+            receiptId: receipt._id,
+            transactionType: LEDGER_TRANSACTION_TYPES.SALE,
+            referenceNumber: receiptNumber!,
+            description: `Hallmarking sales receipt (${items.length} item${items.length === 1 ? '' : 's'})`,
+            debitInPaise: calc.grandTotalInPaise,
+            creditInPaise: 0,
+            transactionDate: now,
+            recordedBy: toObjectId(actor.id),
+          },
+        ],
+        { session },
+      );
+    }
+
+    if (isFinalized && payments.length > 0) {
+      for (const p of payments) {
+        await recordPaymentWithinSession(
+          {
+            customerId: customerId ? String(customerId) : null,
+            amountInPaise: p.amountInPaise,
+            paymentMethod: p.paymentMethod,
+            transactionReference: p.transactionReference,
+            notes: p.notes || `Initial payment for ${receiptNumber}`,
+            receivedAt: p.receivedAt ? new Date(p.receivedAt) : now,
+            allocations: [{ receiptId: String(receipt._id), amountInPaise: p.amountInPaise }],
+            recordedBy: actor.id,
+            recordedByUsername: actor.username,
+            requestId,
+          },
+          session,
+        );
+      }
+    }
+
+    await recordAudit({
+      userId: actor.id,
+      userSnapshot: actor.username,
+      action: isFinalized ? 'RECEIPT_FINALIZED' : 'RECEIPT_DRAFT_CREATED',
+      entityType: 'Receipt',
+      entityId: String(receipt._id),
+      changes: {
+        receiptNumber,
+        grandTotalInPaise: calc.grandTotalInPaise,
+        itemsCount: items.length,
+        initialPaymentInPaise: totalInitialPayment,
+      },
+      requestId,
+      session,
+    });
+
+    const refreshed = await ReceiptModel.findById(receipt._id).session(session).lean();
+    return refreshed as unknown as IReceipt;
+  });
+
+  return { receipt: toReceiptDTO(createdReceipt), idempotentReplay: false };
+}
+
+export async function updateDraftReceipt(
+  receiptId: string,
+  input: any,
+  actor: AuthUserContext,
+  requestId: string,
+) {
+  const existing = await ReceiptModel.findById(toObjectId(receiptId, 'receipt id'));
+  if (!existing) throw new NotFoundError('Receipt not found.');
+  if (existing.receiptStatus !== RECEIPT_STATUS.DRAFT) {
+    throw new BadRequestError('Only draft receipts can be edited.');
+  }
+  if (
+    actor.role !== USER_ROLES.OWNER &&
+    !hasPermission(actor, PERMISSIONS.RECEIPTS_VIEW_ALL) &&
+    String(existing.createdBy) !== actor.id
+  ) {
+    throw new ForbiddenError('You can only edit your own draft receipts.');
+  }
+
+  const { items, calc } = await resolveAuthoritativeReceiptCalculation(input, actor);
+
+  if (input.customerId) {
+    const cust = await CustomerModel.findById(toObjectId(input.customerId, 'customerId')).lean();
+    if (!cust) throw new NotFoundError('Customer not found.');
+    existing.customerId = cust._id;
+    existing.customerSnapshot = {
+      customerCode: cust.customerCode,
+      name: cust.name,
+      businessName: cust.businessName,
+      address: cust.address,
+      phone: cust.phone,
+      email: cust.email,
+    };
+  } else if (input.walkInCustomer) {
+    existing.customerId = null;
+    existing.customerSnapshot = {
+      customerCode: '',
+      name: input.walkInCustomer.name || 'Walk-in Customer',
+      businessName: '',
+      address: input.walkInCustomer.address || '',
+      phone: input.walkInCustomer.phone || '',
+      email: input.walkInCustomer.email || '',
+    };
+  }
+
+  existing.items = items as any;
+  existing.subtotalInPaise = calc.subtotalInPaise;
+  existing.itemDiscountTotalInPaise = calc.itemDiscountTotalInPaise;
+  existing.overallDiscountType = input.overallDiscount?.type ?? null;
+  existing.overallDiscountValue = input.overallDiscount?.value ?? 0;
+  existing.overallDiscountInPaise = calc.overallDiscountInPaise;
+  existing.discountInPaise = calc.discountInPaise;
+  existing.taxInPaise = calc.taxInPaise;
+  existing.grandTotalInPaise = calc.grandTotalInPaise;
+  existing.dueAmountInPaise = calc.grandTotalInPaise;
+  existing.paymentStatus =
+    calc.grandTotalInPaise === 0 ? PAYMENT_STATUS.PAID : PAYMENT_STATUS.UNPAID;
+  if (input.notes !== undefined) existing.notes = input.notes;
+  if (input.customerReference !== undefined) existing.customerReference = input.customerReference;
+  if (input.dueDate !== undefined) {
+    existing.dueDate = input.dueDate ? new Date(input.dueDate) : null;
+  }
+
+  await existing.save();
+
+  await recordAudit({
+    userId: actor.id,
+    userSnapshot: actor.username,
+    action: 'RECEIPT_DRAFT_UPDATED',
+    entityType: 'Receipt',
+    entityId: String(existing._id),
+    changes: { grandTotalInPaise: calc.grandTotalInPaise },
+    requestId,
+  });
+
+  return toReceiptDTO(existing.toObject());
+}
+
+export async function finalizeDraftReceipt(
+  receiptId: string,
+  payments: Array<{ amountInPaise: number; paymentMethod: string; transactionReference?: string; notes?: string }>,
+  actor: AuthUserContext,
+  requestId: string,
+) {
+  const settings = await getOrCreateShopSettings();
+  return withTransaction(async (session) => {
+    const receipt = await ReceiptModel.findById(toObjectId(receiptId, 'receipt id')).session(session);
+    if (!receipt) throw new NotFoundError('Receipt not found.');
+    if (receipt.receiptStatus !== RECEIPT_STATUS.DRAFT) {
+      throw new BadRequestError('Only draft receipts can be finalized.');
+    }
+
+    const totalInitialPayment = payments.reduce((s, p) => s + p.amountInPaise, 0);
+    if (totalInitialPayment > receipt.grandTotalInPaise) {
+      throw new BadRequestError('Payment exceeds receipt grand total.');
+    }
+
+    const now = new Date();
+    const receiptNumber = await generateReceiptNumber(
+      settings.receiptPrefix,
+      settings.timezone,
+      session,
+      now,
+    );
+
+    receipt.receiptNumber = receiptNumber;
+    receipt.receiptStatus = RECEIPT_STATUS.FINALIZED;
+    receipt.finalizedAt = now;
+    receipt.dueAmountInPaise = calculateDueInPaise(
+      receipt.grandTotalInPaise,
+      receipt.paidAmountInPaise,
+      receipt.creditAdjustmentInPaise,
+    );
+    receipt.paymentStatus = derivePaymentStatus(
+      receipt.grandTotalInPaise,
+      receipt.paidAmountInPaise,
+      receipt.creditAdjustmentInPaise,
+    );
+    await receipt.save({ session });
+
+    if (receipt.customerId) {
+      await LedgerEntryModel.create(
+        [
+          {
+            customerId: receipt.customerId,
+            receiptId: receipt._id,
+            transactionType: LEDGER_TRANSACTION_TYPES.SALE,
+            referenceNumber: receiptNumber,
+            description: `Hallmarking sales receipt (${receipt.items.length} item${receipt.items.length === 1 ? '' : 's'})`,
+            debitInPaise: receipt.grandTotalInPaise,
+            creditInPaise: 0,
+            transactionDate: now,
+            recordedBy: toObjectId(actor.id),
+          },
+        ],
+        { session },
+      );
+    }
+
+    for (const p of payments) {
+      await recordPaymentWithinSession(
+        {
+          customerId: receipt.customerId ? String(receipt.customerId) : null,
+          amountInPaise: p.amountInPaise,
+          paymentMethod: p.paymentMethod,
+          transactionReference: p.transactionReference,
+          notes: p.notes || `Payment for ${receiptNumber}`,
+          receivedAt: now,
+          allocations: [{ receiptId: String(receipt._id), amountInPaise: p.amountInPaise }],
+          recordedBy: actor.id,
+          recordedByUsername: actor.username,
+          requestId,
+        },
+        session,
+      );
+    }
+
+    await recordAudit({
+      userId: actor.id,
+      userSnapshot: actor.username,
+      action: 'RECEIPT_FINALIZED',
+      entityType: 'Receipt',
+      entityId: String(receipt._id),
+      changes: { receiptNumber, grandTotalInPaise: receipt.grandTotalInPaise },
+      requestId,
+      session,
+    });
+
+    const refreshed = await ReceiptModel.findById(receipt._id).session(session).lean();
+    return toReceiptDTO(refreshed);
+  });
+}
+
+export async function voidReceipt(
+  receiptId: string,
+  reason: string,
+  actor: AuthUserContext,
+  requestId: string,
+) {
+  return withTransaction(async (session) => {
+    const receipt = await ReceiptModel.findById(toObjectId(receiptId, 'receipt id')).session(session);
+    if (!receipt) throw new NotFoundError('Receipt not found.');
+    if (receipt.receiptStatus === RECEIPT_STATUS.VOID) {
+      throw new BadRequestError('Receipt is already voided.');
+    }
+    if (receipt.receiptStatus === RECEIPT_STATUS.FINALIZED && receipt.paidAmountInPaise > 0) {
+      throw new ConflictError(
+        'This receipt has recorded payments. Refund or reverse its payments before voiding.',
+        'VOID_BLOCKED_HAS_PAYMENTS',
+      );
+    }
+
+    const wasFinalized = receipt.receiptStatus === RECEIPT_STATUS.FINALIZED;
+    receipt.receiptStatus = RECEIPT_STATUS.VOID;
+    receipt.dueAmountInPaise = 0;
+    receipt.voidedAt = new Date();
+    receipt.voidReason = reason;
+    receipt.voidedBy = toObjectId(actor.id);
+    await receipt.save({ session });
+
+    if (wasFinalized && receipt.customerId) {
+      await LedgerEntryModel.create(
+        [
+          {
+            customerId: receipt.customerId,
+            receiptId: receipt._id,
+            transactionType: LEDGER_TRANSACTION_TYPES.REVERSAL,
+            referenceNumber: receipt.receiptNumber ?? '',
+            description: `Receipt voided: ${reason}`,
+            debitInPaise: 0,
+            creditInPaise: receipt.grandTotalInPaise,
+            transactionDate: new Date(),
+            recordedBy: toObjectId(actor.id),
+          },
+        ],
+        { session },
+      );
+    }
+
+    await recordAudit({
+      userId: actor.id,
+      userSnapshot: actor.username,
+      action: 'RECEIPT_VOIDED',
+      entityType: 'Receipt',
+      entityId: String(receipt._id),
+      changes: { receiptNumber: receipt.receiptNumber, reason },
+      requestId,
+      session,
+    });
+
+    return toReceiptDTO(receipt.toObject());
+  });
+}
+
+export async function getReceiptPaymentAllocations(receiptId: string) {
+  const allocations = await PaymentAllocationModel.find({
+    receiptId: toObjectId(receiptId, 'receipt id'),
+  })
+    .populate({
+      path: 'paymentId',
+      populate: { path: 'recordedBy', select: 'name username' },
+    })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  return allocations.map((a: any) => ({
+    allocationId: String(a._id),
+    paymentId: String(a.paymentId?._id ?? a.paymentId),
+    paymentNumber: a.paymentId?.paymentNumber ?? '',
+    amountInPaise: a.amountInPaise,
+    paymentMethod: a.paymentId?.paymentMethod ?? '',
+    transactionReference: a.paymentId?.transactionReference ?? '',
+    transactionStatus: a.paymentId?.transactionStatus ?? '',
+    recordedByName: a.paymentId?.recordedBy?.name ?? '',
+    receivedAt: a.paymentId?.receivedAt ? new Date(a.paymentId.receivedAt).toISOString() : null,
+    reversedAt: a.reversedAt ? new Date(a.reversedAt).toISOString() : null,
+  }));
+}

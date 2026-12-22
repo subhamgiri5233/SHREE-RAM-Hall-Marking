@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="SR">
+  <rect width="64" height="64" rx="12" fill="#0F172A"/>
+  <rect x="3" y="3" width="58" height="58" rx="9" fill="none" stroke="#C6A75E" stroke-width="1.5" stroke-opacity="0.7"/>
+  <!-- Stylized diamond crest -->
+  <polygon points="32,10 38,16 32,22 26,16" fill="none" stroke="#C6A75E" stroke-width="1.8" stroke-linejoin="round"/>
+  <line x1="26" y1="16" x2="38" y2="16" stroke="#C6A75E" stroke-width="1.2"/>
+  <!-- SR monogram -->
+  <text x="24" y="47" font-family="Georgia, 'Times New Roman', serif" font-size="30" font-weight="700" fill="#FFFFFF" text-anchor="middle">S</text>
+  <text x="41" y="49" font-family="Georgia, 'Times New Roman', serif" font-size="30" font-weight="700" fill="#C6A75E" text-anchor="middle">R</text>
+</svg>

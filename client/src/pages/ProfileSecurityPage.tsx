@@ -1,0 +1,221 @@
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { KeyRound, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { formatDisplayDateTime } from '@shree-ram/shared';
+import { useAuth } from '@/app/AuthContext';
+import { api } from '@/lib/api';
+import { getApiErrorMessage } from '@/lib/utils';
+import { Badge, Button, Card, Input, Label, PageHeader } from '@/components/ui';
+
+export function ProfileSecurityPage({ securityTab = false }: { securityTab?: boolean }) {
+  const { user, isOwner, logout, refreshProfile } = useAuth();
+  const queryClient = useQueryClient();
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [totpSetup, setTotpSetup] = useState<{ secret: string; qrDataUrl: string } | null>(null);
+  const [totpCode, setTotpCode] = useState('');
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [disablePass, setDisablePass] = useState('');
+
+  const { data: sessions = [] } = useQuery({
+    queryKey: ['my-sessions'],
+    queryFn: async () => (await api.get('/auth/sessions')).data.data as any[],
+  });
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.post('/auth/change-password', { currentPassword, newPassword });
+      toast.success('Password updated. Please sign in again.');
+      await logout();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err));
+    }
+  };
+
+  const revokeSession = async (id: string) => {
+    try {
+      await api.delete(`/auth/sessions/${id}`);
+      toast.success('Session revoked.');
+      queryClient.invalidateQueries({ queryKey: ['my-sessions'] });
+    } catch (err) {
+      toast.error(getApiErrorMessage(err));
+    }
+  };
+
+  const start2fa = async () => {
+    try {
+      const res = await api.post('/auth/2fa/setup');
+      setTotpSetup(res.data.data);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err));
+    }
+  };
+
+  const enable2fa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await api.post('/auth/2fa/enable', { code: totpCode.trim() });
+      setRecoveryCodes(res.data.data.recoveryCodes);
+      setTotpSetup(null);
+      setTotpCode('');
+      await refreshProfile();
+      toast.success('Two-factor authentication enabled. Save your recovery codes!');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err));
+    }
+  };
+
+  const disable2fa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.post('/auth/2fa/disable', { password: disablePass });
+      setDisablePass('');
+      await refreshProfile();
+      toast.success('2FA disabled.');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err));
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title={securityTab ? 'Account Security' : 'My Profile'}
+        subtitle="Manage your password, active sessions, and optional TOTP two-factor authentication."
+      />
+
+      <Card className="p-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0F172A] text-lg font-bold text-[#C6A75E]">
+              {user?.name?.charAt(0).toUpperCase()}
+            </div>
+            <div>
+              <div className="text-base font-bold text-slate-900 dark:text-white">{user?.name}</div>
+              <div className="text-xs text-slate-500">
+                @{user?.username} · {user?.email}
+              </div>
+            </div>
+          </div>
+          <Badge variant={user?.role === 'OWNER' ? 'gold' : 'navy'}>{user?.role}</Badge>
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Card className="p-4">
+          <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+            <KeyRound className="h-4 w-4 text-[#C6A75E]" /> Change Password
+          </div>
+          <form onSubmit={handleChangePassword} className="space-y-3">
+            <div>
+              <Label>Current Password</Label>
+              <Input type="password" required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+            </div>
+            <div>
+              <Label>New Password (min 12 chars)</Label>
+              <Input type="password" minLength={12} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+            </div>
+            <Button type="submit">Update Password</Button>
+          </form>
+        </Card>
+
+        {isOwner && (
+          <Card className="p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <ShieldCheck className="h-4 w-4 text-[#C6A75E]" /> Two-Factor Authentication (TOTP)
+              </div>
+              <Badge variant={user?.totpEnabled ? 'success' : 'neutral'}>
+                {user?.totpEnabled ? 'Enabled' : 'Disabled'}
+              </Badge>
+            </div>
+
+            {!user?.totpEnabled && !totpSetup && (
+              <Button variant="secondary" onClick={() => void start2fa()}>
+                Set Up Authenticator App
+              </Button>
+            )}
+
+            {totpSetup && (
+              <form onSubmit={enable2fa} className="space-y-3">
+                <img src={totpSetup.qrDataUrl} alt="2FA QR Code" className="h-40 w-40 rounded border p-1 bg-white" />
+                <div className="text-[11px] text-slate-500">
+                  Manual key: <code className="font-mono font-semibold">{totpSetup.secret}</code>
+                </div>
+                <Input
+                  placeholder="Enter 6-digit code"
+                  maxLength={6}
+                  required
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                />
+                <Button type="submit" variant="success">Verify &amp; Enable 2FA</Button>
+              </form>
+            )}
+
+            {recoveryCodes && (
+              <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                <div className="mb-1 font-semibold">Save these single-use recovery codes securely:</div>
+                <div className="grid grid-cols-2 gap-1 font-mono">
+                  {recoveryCodes.map((c) => <span key={c}>{c}</span>)}
+                </div>
+              </div>
+            )}
+
+            {user?.totpEnabled && (
+              <form onSubmit={disable2fa} className="mt-3 space-y-2">
+                <Label>Confirm password to disable 2FA</Label>
+                <Input type="password" required value={disablePass} onChange={(e) => setDisablePass(e.target.value)} />
+                <Button type="submit" variant="danger" size="sm">Disable 2FA</Button>
+              </form>
+            )}
+          </Card>
+        )}
+      </div>
+
+      <Card className="p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-sm font-semibold">Active Sessions</h3>
+          <Button
+            size="sm"
+            variant="danger"
+            onClick={async () => {
+              await api.post('/auth/logout-all');
+              toast.success('Signed out from all devices.');
+              await logout();
+            }}
+          >
+            <LogOut className="h-3.5 w-3.5" /> Logout All Devices
+          </Button>
+        </div>
+        <div className="space-y-2 text-xs">
+          {sessions.map((s) => (
+            <div key={s.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+              <div>
+                <div className="font-medium">
+                  {s.userAgent || 'Browser Session'}{' '}
+                  {s.isCurrent && <Badge variant="gold" className="ml-1">Current</Badge>}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  IP: {s.ipAddress || '—'} · Last active {formatDisplayDateTime(s.lastUsedAt)}
+                </div>
+              </div>
+              {!s.isCurrent && (
+                <button
+                  type="button"
+                  onClick={() => void revokeSession(s.id)}
+                  className="rounded p-1.5 text-red-500 hover:bg-red-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}

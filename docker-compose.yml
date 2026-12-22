@@ -1,0 +1,56 @@
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: srhm-mongo
+    restart: unless-stopped
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all']
+    ports:
+      - '27017:27017'
+    volumes:
+      - srhm_mongo_data:/data/db
+    healthcheck:
+      test: |
+        mongosh --quiet --eval "
+          try {
+            rs.status().ok
+          } catch (e) {
+            rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }).ok
+          }
+        "
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build:
+      context: .
+      dockerfile: infrastructure/server.Dockerfile
+    container_name: srhm-api
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      MONGO_URI: mongodb://mongo:27017/shree_ram_hallmark?replicaSet=rs0
+      PORT: 4000
+    ports:
+      - '4000:4000'
+    volumes:
+      - srhm_uploads:/app/server/uploads
+
+  client:
+    build:
+      context: .
+      dockerfile: infrastructure/client.Dockerfile
+    container_name: srhm-web
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - '8080:80'
+
+volumes:
+  srhm_mongo_data:
+  srhm_uploads:
