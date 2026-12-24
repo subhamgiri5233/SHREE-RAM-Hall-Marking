@@ -1,0 +1,12 @@
+{
+  "framework": "vite",
+  "installCommand": "cd .. && PUPPETEER_SKIP_DOWNLOAD=true MONGOMS_DISABLE_POSTINSTALL=1 npm install --include=dev",
+  "buildCommand": "cd ../shared && npm run build && cd ../client && npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
