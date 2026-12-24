@@ -87,7 +87,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const printPageStyle =
     paperWidth === 'A4'
       ? '@page { size: A4 portrait; margin: 10mm; } body { margin: 0; background: #fff; }'
-      : `@page { size: ${paperWidth} auto; margin: 0mm; } html, body { width: ${paperWidth}; margin: 0 !important; padding: 0 !important; background: #fff !important; }`;
+      : `@page { size: ${paperWidth} auto; margin: 0mm; } html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; display: flex !important; justify-content: center !important; }`;
 
   const triggerPrint = useReactToPrint({
     contentRef: printRef,

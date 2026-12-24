@@ -82,18 +82,20 @@
   }
 
   .printable-receipt {
+    box-sizing: border-box !important;
     box-shadow: none !important;
     border: none !important;
     border-radius: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 auto !important;
-    overflow: visible !important;
+    overflow: hidden !important;
     page-break-inside: auto;
   }
 
   /* Pure black on thermal print heads — avoids faded dithering */
   .printable-receipt * {
+    box-sizing: border-box !important;
     color: #000000 !important;
     box-shadow: none !important;
     text-shadow: none !important;
@@ -108,21 +110,23 @@
     page-break-inside: avoid;
   }
 
-  /* Safe real printable head widths: 58mm roll ≈ 48mm, 80mm roll ≈ 72mm */
+  /* Centered safe printable widths with clean left/right breathing room on mini thermal printers */
   .printable-receipt[data-paper='58mm'] {
-    width: 48mm !important;
-    max-width: 48mm !important;
-    font-size: 9px !important;
+    width: 44mm !important;
+    max-width: 44mm !important;
+    font-size: 8.5px !important;
     line-height: 1.25 !important;
-    padding: 1.5mm 1mm 6mm 1mm !important;
+    padding: 1.5mm 2mm 6mm 2mm !important;
+    margin: 0 auto !important;
   }
 
   .printable-receipt[data-paper='80mm'] {
-    width: 72mm !important;
-    max-width: 72mm !important;
-    font-size: 11px !important;
+    width: 58mm !important;
+    max-width: 58mm !important;
+    font-size: 9.5px !important;
     line-height: 1.3 !important;
-    padding: 2mm 1.5mm 7mm 1.5mm !important;
+    padding: 2mm 2.5mm 7mm 2.5mm !important;
+    margin: 0 auto !important;
   }
 
   .printable-receipt[data-paper='A4'] {
@@ -131,6 +135,7 @@
     font-size: 12px !important;
     line-height: 1.4 !important;
     padding: 10mm !important;
+    margin: 0 auto !important;
   }
 }
 

@@ -26,10 +26,10 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
     const isA4 = effectiveWidth === 'A4';
     const widthClass =
       effectiveWidth === '58mm'
-        ? 'w-[186px] max-w-full text-[9.5px] leading-tight p-2'
+        ? 'w-[172px] max-w-full text-[8.5px] leading-tight p-2'
         : isA4
           ? 'w-full max-w-[680px] text-[12px] p-8'
-          : 'w-[280px] max-w-full text-[11px] leading-snug p-3';
+          : 'w-[228px] max-w-full text-[9.5px] leading-snug p-2.5';
 
     const receiptDate = formatReceiptDate(receipt.finalizedAt ?? receipt.createdAt, timeZone);
 
@@ -37,7 +37,7 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
       <div
         ref={ref}
         data-paper={effectiveWidth}
-        className={`printable-receipt mx-auto border border-slate-200 bg-white p-4 font-sans text-black shadow-sm ${widthClass}`}
+        className={`printable-receipt box-border mx-auto border border-slate-200 bg-white font-sans text-black shadow-sm ${widthClass}`}
       >
         {/* Monochrome Centered SR Logo */}
         {cfg.showLogo !== false && (
@@ -131,10 +131,10 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
         {/* Item table with fixed column widths to prevent horizontal overflow on 58mm/80mm mini rolls */}
         <table className="w-full table-fixed border-collapse">
           <colgroup>
-            <col style={{ width: '38%' }} />
-            <col style={{ width: '22%' }} />
-            <col style={{ width: '14%' }} />
-            <col style={{ width: '26%' }} />
+            <col style={{ width: '36%' }} />
+            <col style={{ width: '23%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '28%' }} />
           </colgroup>
           <thead>
             <tr className="border-b border-dashed border-black">
