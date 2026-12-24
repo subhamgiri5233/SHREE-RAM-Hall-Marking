@@ -63,18 +63,13 @@
   background: rgba(100, 116, 139, 0.5);
 }
 
-/* Dedicated Mini Thermal (58mm / 80mm) & A4 Receipt Printing Rules */
+/* Dedicated Thermal & A4 Receipt Printing Rules (matches reference 2nd photo exactly) */
 @media print {
-  html,
   body {
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
-    width: 100% !important;
-    height: auto !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
   }
 
   .no-print {
@@ -82,63 +77,37 @@
   }
 
   .printable-receipt {
-    box-sizing: border-box !important;
     box-shadow: none !important;
     border: none !important;
-    border-radius: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 auto !important;
-    overflow: hidden !important;
     page-break-inside: auto;
-  }
-
-  /* Pure black on thermal print heads — avoids faded dithering */
-  .printable-receipt * {
-    box-sizing: border-box !important;
-    color: #000000 !important;
-    box-shadow: none !important;
-    text-shadow: none !important;
-  }
-
-  .printable-receipt table {
-    table-layout: fixed !important;
-    width: 100% !important;
   }
 
   .printable-receipt table tr {
     page-break-inside: avoid;
   }
 
-  /* Centered safe printable widths with clean left/right breathing room on mini thermal printers */
   .printable-receipt[data-paper='58mm'] {
-    width: 44mm !important;
-    max-width: 44mm !important;
-    font-size: 8.5px !important;
-    line-height: 1.25 !important;
-    padding: 1.5mm 2mm 6mm 2mm !important;
-    margin: 0 auto !important;
+    width: 54mm !important;
+    font-size: 9px !important;
+    padding: 2mm !important;
   }
 
   .printable-receipt[data-paper='80mm'] {
-    width: 58mm !important;
-    max-width: 58mm !important;
-    font-size: 9.5px !important;
-    line-height: 1.3 !important;
-    padding: 2mm 2.5mm 7mm 2.5mm !important;
-    margin: 0 auto !important;
+    width: 74mm !important;
+    font-size: 11px !important;
+    padding: 3mm !important;
   }
 
   .printable-receipt[data-paper='A4'] {
     width: 190mm !important;
-    max-width: 190mm !important;
     font-size: 12px !important;
-    line-height: 1.4 !important;
     padding: 10mm !important;
-    margin: 0 auto !important;
   }
 }
 
 @page {
-  margin: 0mm;
+  margin: 2mm;
 }

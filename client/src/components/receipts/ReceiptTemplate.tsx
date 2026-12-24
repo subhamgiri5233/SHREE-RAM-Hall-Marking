@@ -26,10 +26,10 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
     const isA4 = effectiveWidth === 'A4';
     const widthClass =
       effectiveWidth === '58mm'
-        ? 'w-[172px] max-w-full text-[8.5px] leading-tight p-2'
+        ? 'w-[220px] text-[10px]'
         : isA4
           ? 'w-full max-w-[680px] text-[12px] p-8'
-          : 'w-[228px] max-w-full text-[9.5px] leading-snug p-2.5';
+          : 'w-[302px] text-[11px]';
 
     const receiptDate = formatReceiptDate(receipt.finalizedAt ?? receipt.createdAt, timeZone);
 
@@ -37,7 +37,7 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
       <div
         ref={ref}
         data-paper={effectiveWidth}
-        className={`printable-receipt box-border mx-auto border border-slate-200 bg-white font-sans text-black shadow-sm ${widthClass}`}
+        className={`printable-receipt mx-auto border border-slate-200 bg-white p-4 font-sans text-black shadow-sm ${widthClass}`}
       >
         {/* Monochrome Centered SR Logo */}
         {cfg.showLogo !== false && (
@@ -128,27 +128,21 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
           )}
         </div>
 
-        {/* Item table with fixed column widths to prevent horizontal overflow on 58mm/80mm mini rolls */}
-        <table className="w-full table-fixed border-collapse">
-          <colgroup>
-            <col style={{ width: '36%' }} />
-            <col style={{ width: '23%' }} />
-            <col style={{ width: '13%' }} />
-            <col style={{ width: '28%' }} />
-          </colgroup>
+        {/* Item table */}
+        <table className="w-full border-collapse">
           <thead>
             <tr className="border-b border-dashed border-black">
-              <th className="py-1 pr-0.5 text-left font-bold">Item</th>
-              <th className="py-1 px-0.5 text-right font-bold">Price</th>
-              <th className="py-1 px-0.5 text-right font-bold">Qty</th>
-              <th className="py-1 pl-0.5 text-right font-bold">Total</th>
+              <th className="py-1 pr-1 text-left font-medium">Item</th>
+              <th className="py-1 px-1 text-right font-medium">Price</th>
+              <th className="py-1 px-1 text-right font-medium">Qty</th>
+              <th className="py-1 pl-1 text-right font-medium">Total</th>
             </tr>
           </thead>
           <tbody>
             {receipt.items.map((item, idx) => (
               <tr key={`${item.serviceId}-${idx}`} className="align-top">
-                <td className="break-words py-1 pr-0.5 text-left">
-                  <div className="font-semibold">
+                <td className="break-words py-1 pr-1 text-left">
+                  <div className="font-medium">
                     {cfg.showServiceCode ? item.serviceCodeSnapshot : item.serviceNameSnapshot}
                   </div>
                   {cfg.showServiceCode && item.serviceNameSnapshot !== item.serviceCodeSnapshot && (
@@ -158,17 +152,17 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
                     <div className="text-[0.78em] italic">[{item.categoryNameSnapshot}]</div>
                   )}
                   {item.weightGrams && (
-                    <div className="text-[0.82em] font-semibold">Wt: {item.weightGrams}g</div>
+                    <div className="text-[0.82em] font-medium">Wt: {item.weightGrams}g</div>
                   )}
                 </td>
-                <td className="py-1 px-0.5 text-right tabular-nums break-all">
+                <td className="whitespace-nowrap py-1 px-1 text-right tabular-nums">
                   {formatINR(item.unitPriceInPaise, { symbol: false })}
                 </td>
-                <td className="py-1 px-0.5 text-right tabular-nums">
+                <td className="whitespace-nowrap py-1 px-1 text-right tabular-nums">
                   {formatQuantity(item.quantity)}
                   {cfg.showBillingUnit ? ` ${item.billingUnitSnapshot}` : ''}
                 </td>
-                <td className="py-1 pl-0.5 text-right font-semibold tabular-nums break-all">
+                <td className="whitespace-nowrap py-1 pl-1 text-right tabular-nums">
                   {formatINR(item.lineTotalInPaise, { symbol: false })}
                 </td>
               </tr>
