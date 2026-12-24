@@ -63,13 +63,18 @@
   background: rgba(100, 116, 139, 0.5);
 }
 
-/* Dedicated Thermal & A4 Receipt Printing Rules */
+/* Dedicated Mini Thermal (58mm / 80mm) & A4 Receipt Printing Rules */
 @media print {
+  html,
   body {
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .no-print {
@@ -79,35 +84,56 @@
   .printable-receipt {
     box-shadow: none !important;
     border: none !important;
+    border-radius: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 auto !important;
+    overflow: visible !important;
     page-break-inside: auto;
+  }
+
+  /* Pure black on thermal print heads — avoids faded dithering */
+  .printable-receipt * {
+    color: #000000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .printable-receipt table {
+    table-layout: fixed !important;
+    width: 100% !important;
   }
 
   .printable-receipt table tr {
     page-break-inside: avoid;
   }
 
+  /* Safe real printable head widths: 58mm roll ≈ 48mm, 80mm roll ≈ 72mm */
   .printable-receipt[data-paper='58mm'] {
-    width: 54mm !important;
+    width: 48mm !important;
+    max-width: 48mm !important;
     font-size: 9px !important;
-    padding: 2mm !important;
+    line-height: 1.25 !important;
+    padding: 1.5mm 1mm 6mm 1mm !important;
   }
 
   .printable-receipt[data-paper='80mm'] {
-    width: 74mm !important;
+    width: 72mm !important;
+    max-width: 72mm !important;
     font-size: 11px !important;
-    padding: 3mm !important;
+    line-height: 1.3 !important;
+    padding: 2mm 1.5mm 7mm 1.5mm !important;
   }
 
   .printable-receipt[data-paper='A4'] {
     width: 190mm !important;
+    max-width: 190mm !important;
     font-size: 12px !important;
+    line-height: 1.4 !important;
     padding: 10mm !important;
   }
 }
 
 @page {
-  margin: 2mm;
+  margin: 0mm;
 }

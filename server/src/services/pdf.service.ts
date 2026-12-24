@@ -70,7 +70,7 @@ async function htmlToPdfBuffer(html: string, paperWidth: PaperWidth): Promise<Bu
             width: paperWidth,
             height: '240mm',
             printBackground: true,
-            margin: { top: '4mm', right: '3mm', bottom: '4mm', left: '3mm' },
+            margin: { top: '2mm', right: '2mm', bottom: '6mm', left: '2mm' },
           });
 
     return Buffer.from(pdfBytes);
@@ -160,11 +160,11 @@ export async function renderReceiptPdf(
   .center { text-align: center; }
   .dashed { border-top: 1px dashed #000; margin: 4px 0; }
   .solid { border-top: 1.2px solid #000; margin: 4px 0; }
-  table { width: 100%; border-collapse: collapse; margin-top: 6px; }
-  th { font-weight: 600; border-bottom: 1px dashed #000; padding: 3px 2px; }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 6px; }
+  th { font-weight: 700; border-bottom: 1px dashed #000; padding: 3px 1px; }
   .total-row { display: flex; justify-content: space-between; padding: 1.5px 0; font-variant-numeric: tabular-nums; }
   .total-row.grand { font-weight: 700; font-size: 1.08em; }
-  .footer { text-align: center; font-style: italic; margin-top: 12px; font-size: 0.95em; }
+  .footer { text-align: center; font-style: italic; margin-top: 10px; padding-bottom: 10px; font-size: 0.95em; }
 </style>
 </head>
 <body>

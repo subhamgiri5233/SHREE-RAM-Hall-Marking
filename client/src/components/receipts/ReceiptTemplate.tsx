@@ -26,10 +26,10 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
     const isA4 = effectiveWidth === 'A4';
     const widthClass =
       effectiveWidth === '58mm'
-        ? 'w-[220px] text-[10px]'
+        ? 'w-[186px] max-w-full text-[9.5px] leading-tight p-2'
         : isA4
           ? 'w-full max-w-[680px] text-[12px] p-8'
-          : 'w-[302px] text-[11px]';
+          : 'w-[280px] max-w-full text-[11px] leading-snug p-3';
 
     const receiptDate = formatReceiptDate(receipt.finalizedAt ?? receipt.createdAt, timeZone);
 
@@ -128,21 +128,27 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
           )}
         </div>
 
-        {/* Item table */}
-        <table className="w-full border-collapse">
+        {/* Item table with fixed column widths to prevent horizontal overflow on 58mm/80mm mini rolls */}
+        <table className="w-full table-fixed border-collapse">
+          <colgroup>
+            <col style={{ width: '38%' }} />
+            <col style={{ width: '22%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '26%' }} />
+          </colgroup>
           <thead>
             <tr className="border-b border-dashed border-black">
-              <th className="py-1 pr-1 text-left font-medium">Item</th>
-              <th className="py-1 px-1 text-right font-medium">Price</th>
-              <th className="py-1 px-1 text-right font-medium">Qty</th>
-              <th className="py-1 pl-1 text-right font-medium">Total</th>
+              <th className="py-1 pr-0.5 text-left font-bold">Item</th>
+              <th className="py-1 px-0.5 text-right font-bold">Price</th>
+              <th className="py-1 px-0.5 text-right font-bold">Qty</th>
+              <th className="py-1 pl-0.5 text-right font-bold">Total</th>
             </tr>
           </thead>
           <tbody>
             {receipt.items.map((item, idx) => (
               <tr key={`${item.serviceId}-${idx}`} className="align-top">
-                <td className="break-words py-1 pr-1 text-left">
-                  <div className="font-medium">
+                <td className="break-words py-1 pr-0.5 text-left">
+                  <div className="font-semibold">
                     {cfg.showServiceCode ? item.serviceCodeSnapshot : item.serviceNameSnapshot}
                   </div>
                   {cfg.showServiceCode && item.serviceNameSnapshot !== item.serviceCodeSnapshot && (
@@ -152,17 +158,17 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
                     <div className="text-[0.78em] italic">[{item.categoryNameSnapshot}]</div>
                   )}
                   {item.weightGrams && (
-                    <div className="text-[0.8em] font-medium">Wt: {item.weightGrams} g</div>
+                    <div className="text-[0.82em] font-semibold">Wt: {item.weightGrams}g</div>
                   )}
                 </td>
-                <td className="whitespace-nowrap py-1 px-1 text-right tabular-nums">
+                <td className="py-1 px-0.5 text-right tabular-nums break-all">
                   {formatINR(item.unitPriceInPaise, { symbol: false })}
                 </td>
-                <td className="whitespace-nowrap py-1 px-1 text-right tabular-nums">
+                <td className="py-1 px-0.5 text-right tabular-nums">
                   {formatQuantity(item.quantity)}
                   {cfg.showBillingUnit ? ` ${item.billingUnitSnapshot}` : ''}
                 </td>
-                <td className="whitespace-nowrap py-1 pl-1 text-right tabular-nums">
+                <td className="py-1 pl-0.5 text-right font-semibold tabular-nums break-all">
                   {formatINR(item.lineTotalInPaise, { symbol: false })}
                 </td>
               </tr>

@@ -271,9 +271,15 @@ export function CreateReceiptPage() {
     dueDate,
   ]);
 
+  const printPageStyle =
+    paperWidth === 'A4'
+      ? '@page { size: A4 portrait; margin: 10mm; } body { margin: 0; background: #fff; }'
+      : `@page { size: ${paperWidth} auto; margin: 0mm; } html, body { width: ${paperWidth}; margin: 0 !important; padding: 0 !important; background: #fff !important; }`;
+
   const handlePrint = useReactToPrint({
     contentRef: printRef,
-    documentTitle: savedReceipt?.receiptNumber || 'Shree-Ram-Receipt',
+    documentTitle: savedReceipt?.receiptNumber || 'Sree-Ram-Receipt',
+    pageStyle: printPageStyle,
   });
 
   const addRow = () => {
