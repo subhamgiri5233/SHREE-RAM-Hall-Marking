@@ -82,12 +82,38 @@ router.post(
   requirePermission(PERMISSIONS.SERVICES_MANAGE),
   validateBody(createServiceSchema),
   asyncHandler(async (req, res) => {
-    const catId = toObjectId(req.body.categoryId, 'categoryId');
-    const category = await CategoryModel.findById(catId).lean();
-    if (!category || category.archivedAt) throw new NotFoundError('Selected category not found.');
-
     const existing = await ServiceModel.findOne({ code: req.body.code }).lean();
-    if (existing) throw new ConflictError('A service with this code already exists.');
+    if (existing) throw new ConflictError('An item with this code already exists.');
+
+    // Unified Category+Service flow: if no categoryId is supplied, auto-find or create a matching Category
+    // so dashboard category-wise sales charts & historical receipt snapshots keep working seamlessly.
+    let category: any = null;
+    if (req.body.categoryId) {
+      const catId = toObjectId(req.body.categoryId, 'categoryId');
+      category = await CategoryModel.findById(catId).lean();
+      if (!category || category.archivedAt) throw new NotFoundError('Selected category not found.');
+    } else {
+      const catCode = req.body.code.slice(0, 24);
+      category = await CategoryModel.findOne({
+        $or: [{ code: catCode }, { name: req.body.name }],
+      })
+        .collation({ locale: 'en', strength: 2 })
+        .lean();
+      if (!category) {
+        category = await CategoryModel.create({
+          name: req.body.name.slice(0, 80),
+          code: catCode,
+          description: '',
+          parentCategoryId: null,
+          icon: 'Layers',
+          color: '#C6A75E',
+          displayOrder: 0,
+          isActive: true,
+          createdBy: req.user!.id,
+        });
+      }
+    }
+    const catId = category._id;
 
     const created = await ServiceModel.create({
       name: req.body.name,

@@ -18,7 +18,6 @@ import {
   formatINR,
   percentToBps,
   PERMISSIONS,
-  type CategoryDTO,
   type PaperWidth,
   type ReceiptDTO,
   type ServiceDTO,
@@ -41,7 +40,6 @@ import {
   PageHeader,
   Select,
   StatusBadge,
-  Textarea,
 } from '@/components/ui';
 import { ReceiptTemplate } from '@/components/receipts/ReceiptTemplate';
 
@@ -83,7 +81,6 @@ export function CreateReceiptPage() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
 
-  const [notes, setNotes] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [overallDiscountType, setOverallDiscountType] = useState<'FIXED' | 'PERCENT'>('FIXED');
   const [overallDiscountInput, setOverallDiscountInput] = useState('');
@@ -108,11 +105,6 @@ export function CreateReceiptPage() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [savedReceipt, setSavedReceipt] = useState<ReceiptDTO | null>(null);
   const [paperWidth, setPaperWidth] = useState<PaperWidth>(settings?.paperWidth ?? '80mm');
-
-  const { data: categories = [] } = useQuery({
-    queryKey: ['categories-active'],
-    queryFn: async () => (await api.get('/categories?status=active')).data.data as CategoryDTO[],
-  });
 
   const { data: services = [] } = useQuery({
     queryKey: ['services-active'],
@@ -274,7 +266,7 @@ export function CreateReceiptPage() {
       receiptStatus: 'DRAFT',
       dueDate: dueDate || null,
       customerReference: '',
-      notes,
+      notes: '',
       finalizedAt: null,
       voidedAt: null,
       voidReason: null,
@@ -296,7 +288,6 @@ export function CreateReceiptPage() {
     currentDuePaise,
     paymentStatus,
     dueDate,
-    notes,
   ]);
 
   const handlePrint = useReactToPrint({
@@ -325,7 +316,6 @@ export function CreateReceiptPage() {
     setCustomerName('');
     setCustomerPhone('');
     setCustomerAddress('');
-    setNotes('');
     setDueDate('');
     setOverallDiscountInput('');
     setPayments([]);
@@ -417,7 +407,7 @@ export function CreateReceiptPage() {
                 transactionReference: p.transactionReference.trim(),
               })),
         customerReference: '',
-        notes: notes.trim(),
+        notes: '',
         dueDate: dueDate || null,
         saveAsDraft: options.saveAsDraft,
         idempotencyKey,
@@ -588,7 +578,7 @@ export function CreateReceiptPage() {
           <Card className="p-4">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                2. Services &amp; Items
+                2. Items
               </h2>
               <Button size="sm" variant="secondary" onClick={addRow}>
                 <Plus className="h-3.5 w-3.5" /> Add Row
@@ -596,12 +586,11 @@ export function CreateReceiptPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left text-xs">
+              <table className="w-full min-w-[540px] text-left text-xs">
                 <thead className="border-b border-slate-200 text-[11px] uppercase text-slate-500 dark:border-slate-800">
                   <tr>
                     <th className="py-2 pr-2">#</th>
-                    <th className="py-2 pr-2">Category</th>
-                    <th className="py-2 pr-2">Service</th>
+                    <th className="py-2 pr-2">Item</th>
                     <th className="py-2 pr-2 w-28">Price (₹)</th>
                     <th className="py-2 pr-2 w-24">Qty</th>
                     {canDiscount && <th className="py-2 pr-2 w-28">Discount</th>}
@@ -611,9 +600,6 @@ export function CreateReceiptPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {lines.map((line, idx) => {
-                    const filteredServices = line.categoryId
-                      ? services.filter((s) => s.categoryId === line.categoryId)
-                      : services;
                     const svc = serviceById.get(line.serviceId);
                     const calcIdx = previewCalc.validLines.findIndex((v) => v.line.uid === line.uid);
                     const lineTotal =
@@ -622,27 +608,6 @@ export function CreateReceiptPage() {
                     return (
                       <tr key={line.uid} className="align-top">
                         <td className="py-2 pr-2 text-slate-400">{idx + 1}</td>
-                        <td className="py-2 pr-2">
-                          <Select
-                            value={line.categoryId}
-                            onChange={(e) => {
-                              const nextCat = e.target.value;
-                              setLines((prev) =>
-                                prev.map((l) =>
-                                  l.uid === line.uid ? { ...l, categoryId: nextCat, serviceId: '' } : l,
-                                ),
-                              );
-                              setIsDirty(true);
-                            }}
-                          >
-                            <option value="">All</option>
-                            {categories.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.name}
-                              </option>
-                            ))}
-                          </Select>
-                        </td>
                         <td className="py-2 pr-2">
                           <Select
                             value={line.serviceId}
@@ -664,8 +629,8 @@ export function CreateReceiptPage() {
                               setIsDirty(true);
                             }}
                           >
-                            <option value="">Select service...</option>
-                            {filteredServices.map((s) => (
+                            <option value="">Select item...</option>
+                            {services.map((s) => (
                               <option key={s.id} value={s.id}>
                                 {s.code} — {s.name} ({formatINR(s.priceInPaise)})
                               </option>
@@ -790,16 +755,6 @@ export function CreateReceiptPage() {
             {previewCalc.error && (
               <p className="mt-2 text-xs font-medium text-red-600">{previewCalc.error}</p>
             )}
-
-            <div className="mt-4">
-              <Label>Receipt Notes (optional)</Label>
-              <Textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Any remarks about items or delivery..."
-                className="min-h-[58px]"
-              />
-            </div>
           </Card>
         </div>
 

@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReactToPrint } from 'react-to-print';
 import {
-  Ban,
   CheckCircle2,
   Copy,
   Download,
@@ -11,6 +10,7 @@ import {
   FilePlus2,
   IndianRupee,
   Printer,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -39,7 +39,6 @@ import {
   PageHeader,
   Select,
   StatusBadge,
-  Textarea,
 } from '@/components/ui';
 import { ReceiptTemplate } from '@/components/receipts/ReceiptTemplate';
 
@@ -66,8 +65,8 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const [payMethod, setPayMethod] = useState('CASH');
   const [payRef, setPayRef] = useState('');
 
-  const [voidModalReceipt, setVoidModalReceipt] = useState<ReceiptDTO | null>(null);
-  const [voidReason, setVoidReason] = useState('');
+  const [deleteModalReceipt, setDeleteModalReceipt] = useState<ReceiptDTO | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const qs = new URLSearchParams({
     page: String(page),
@@ -146,18 +145,27 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
     }
   };
 
-  const handleVoid = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!voidModalReceipt) return;
+  const handleDelete = async () => {
+    if (!deleteModalReceipt) return;
+    setDeleting(true);
     try {
-      await api.post(`/receipts/${voidModalReceipt.id}/void`, { reason: voidReason.trim() });
-      toast.success('Receipt voided.');
-      setVoidModalReceipt(null);
-      setVoidReason('');
+      await api.delete(`/receipts/${deleteModalReceipt.id}`);
+      toast.success(`Receipt ${deleteModalReceipt.receiptNumber || 'DRAFT'} deleted.`);
+      setDeleteModalReceipt(null);
       queryClient.invalidateQueries({ queryKey: ['receipts'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-sales-trend'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-category-sales'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-payment-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-outstanding'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-recent'] });
+      queryClient.invalidateQueries({ queryKey: ['payments'] });
+      queryClient.invalidateQueries({ queryKey: ['dues-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['dues-list'] });
     } catch (err) {
       toast.error(getApiErrorMessage(err));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -363,14 +371,14 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                         >
                           <Copy className="h-3.5 w-3.5" />
                         </button>
-                        {(isOwner || can(PERMISSIONS.RECEIPTS_VOID)) && r.receiptStatus !== 'VOID' && (
+                        {(isOwner || can(PERMISSIONS.RECEIPTS_VOID)) && (
                           <button
                             type="button"
-                            title="Void Receipt"
-                            onClick={() => setVoidModalReceipt(r)}
+                            title="Delete Receipt"
+                            onClick={() => setDeleteModalReceipt(r)}
                             className="rounded p-1.5 text-red-500 hover:bg-red-50"
                           >
-                            <Ban className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         )}
                       </div>
@@ -492,34 +500,31 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
         )}
       </Modal>
 
-      {/* Void Receipt Modal */}
+      {/* Delete Receipt Modal */}
       <Modal
-        open={Boolean(voidModalReceipt)}
-        onClose={() => setVoidModalReceipt(null)}
-        title={`Void Receipt — ${voidModalReceipt?.receiptNumber || 'DRAFT'}`}
-        description="Voiding is permanent and audited. Receipts with payments must be refunded/reversed first."
+        open={Boolean(deleteModalReceipt)}
+        onClose={() => setDeleteModalReceipt(null)}
+        title={`Delete Receipt — ${deleteModalReceipt?.receiptNumber || 'DRAFT'}`}
+        description="This permanently deletes the receipt and cleanly removes any payments linked solely to it so dashboard totals stay accurate."
         maxWidth="max-w-md"
       >
-        <form onSubmit={handleVoid} className="space-y-3">
-          <div>
-            <Label>Reason for Voiding *</Label>
-            <Textarea
-              required
-              minLength={5}
-              value={voidReason}
-              onChange={(e) => setVoidReason(e.target.value)}
-              placeholder="Explain clearly why this receipt is being voided..."
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setVoidModalReceipt(null)}>
+        <div className="space-y-4">
+          {deleteModalReceipt && (
+            <div className="rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-900">
+              <div>Customer: <strong>{deleteModalReceipt.customerSnapshot.name}</strong></div>
+              <div>Total: <strong className="tabular-nums">{formatINR(deleteModalReceipt.grandTotalInPaise)}</strong></div>
+              <div>Paid: <strong className="text-[#16A34A] tabular-nums">{formatINR(deleteModalReceipt.paidAmountInPaise)}</strong></div>
+            </div>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setDeleteModalReceipt(null)}>
               Cancel
             </Button>
-            <Button type="submit" variant="danger">
-              Confirm Void
+            <Button type="button" variant="danger" isLoading={deleting} onClick={() => void handleDelete()}>
+              Delete Permanently
             </Button>
           </div>
-        </form>
+        </div>
       </Modal>
     </div>
   );

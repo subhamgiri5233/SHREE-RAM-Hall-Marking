@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Download, Edit3, Plus, Users } from 'lucide-react';
+import { BookOpen, Download, Edit3, Plus, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   formatDisplayDate,
@@ -24,7 +24,6 @@ import {
   Label,
   Modal,
   PageHeader,
-  Textarea,
 } from '@/components/ui';
 
 const EMPTY_CUST = {
@@ -85,6 +84,18 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
       }
       setModalOpen(false);
       queryClient.invalidateQueries({ queryKey: ['customers'] });
+    } catch (err) {
+      toast.error(getApiErrorMessage(err));
+    }
+  };
+
+  const handleDeleteCustomer = async (c: CustomerDTO) => {
+    if (!window.confirm(`Delete customer "${c.name}"? Old receipt snapshots stay preserved.`)) return;
+    try {
+      await api.delete(`/customers/${c.id}`);
+      toast.success('Customer deleted.');
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     }
@@ -215,27 +226,37 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
                           </button>
                         )}
                         {can(PERMISSIONS.CUSTOMERS_UPDATE) && (
-                          <button
-                            type="button"
-                            title="Edit"
-                            onClick={() => {
-                              setEditing(c);
-                              setForm({
-                                name: c.name,
-                                businessName: c.businessName,
-                                phone: c.phone,
-                                alternatePhone: c.alternatePhone,
-                                email: c.email,
-                                address: c.address,
-                                notes: c.notes,
-                                creditLimitRupees: String((c.creditLimitInPaise ?? 0) / 100),
-                              });
-                              setModalOpen(true);
-                            }}
-                            className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              title="Edit"
+                              onClick={() => {
+                                setEditing(c);
+                                setForm({
+                                  name: c.name,
+                                  businessName: c.businessName,
+                                  phone: c.phone,
+                                  alternatePhone: c.alternatePhone,
+                                  email: c.email,
+                                  address: c.address,
+                                  notes: c.notes,
+                                  creditLimitRupees: String((c.creditLimitInPaise ?? 0) / 100),
+                                });
+                                setModalOpen(true);
+                              }}
+                              className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Delete Customer"
+                              onClick={() => void handleDeleteCustomer(c)}
+                              className="rounded p-1.5 text-red-500 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </td>
@@ -310,13 +331,6 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
             <Input
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
-            />
-          </div>
-          <div>
-            <Label>Notes</Label>
-            <Textarea
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">

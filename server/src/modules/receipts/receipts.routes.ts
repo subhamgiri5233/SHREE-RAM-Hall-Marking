@@ -188,6 +188,19 @@ router.post(
   }),
 );
 
+router.delete(
+  '/:id',
+  requirePermission(PERMISSIONS.RECEIPTS_VOID),
+  asyncHandler(async (req, res) => {
+    const result = await receiptsService.deleteReceiptAtomically(
+      String(req.params.id),
+      req.user!,
+      req.requestId,
+    );
+    res.json({ success: true, data: result, requestId: req.requestId });
+  }),
+);
+
 router.post(
   '/:id/reprint',
   requirePermission(PERMISSIONS.RECEIPTS_PRINT),

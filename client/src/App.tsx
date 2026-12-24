@@ -9,7 +9,6 @@ import { LoginPage } from '@/pages/LoginPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { CreateReceiptPage } from '@/pages/CreateReceiptPage';
 import { ReceiptsPage } from '@/pages/ReceiptsPage';
-import { CategoriesPage } from '@/pages/CategoriesPage';
 import { ServicesPage } from '@/pages/ServicesPage';
 import { CustomersPage } from '@/pages/CustomersPage';
 import { PaymentsPage } from '@/pages/PaymentsPage';
@@ -68,7 +67,8 @@ export function App() {
                   <Route path="receipts" element={<ReceiptsPage />} />
                   <Route path="customers" element={<CustomersPage />} />
                   <Route path="ledger" element={<CustomersPage ledgerMode />} />
-                  <Route path="categories" element={<CategoriesPage />} />
+                  <Route path="items" element={<ServicesPage />} />
+                  <Route path="categories" element={<ServicesPage />} />
                   <Route path="services" element={<ServicesPage />} />
                   <Route path="payments" element={<PaymentsPage />} />
                   <Route path="dues" element={<DuesPage />} />

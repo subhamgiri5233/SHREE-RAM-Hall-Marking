@@ -112,15 +112,15 @@ export const taxConfigSchema = z.object({
 });
 
 export const createServiceSchema = z.object({
-  name: z.string().trim().min(1, 'Service name is required.').max(120),
+  name: z.string().trim().min(1, 'Name is required.').max(120),
   code: z
     .string()
     .trim()
     .toUpperCase()
-    .min(1, 'Service code is required.')
+    .min(1, 'Code is required.')
     .max(30)
     .regex(/^[A-Z0-9_-]+$/, 'Code may only contain uppercase letters, numbers, underscore, and hyphen.'),
-  categoryId: objectIdSchema,
+  categoryId: optionalObjectIdSchema,
   description: z.string().trim().max(300).optional().default(''),
   priceInPaise: z.number().int().min(0, 'Price cannot be negative.').max(100_000_000_00),
   billingUnit: z.string().trim().min(1, 'Billing unit is required.').max(30).default('Piece'),

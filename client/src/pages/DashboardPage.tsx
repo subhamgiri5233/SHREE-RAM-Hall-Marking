@@ -557,8 +557,8 @@ export function DashboardPage() {
           <h2 className="text-base font-semibold text-[#0F172A] dark:text-white">
             Category-wise sales
           </h2>
-          <Link to="/categories" className="text-xs font-medium text-[#C6A75E] hover:underline">
-            Manage categories
+          <Link to="/items" className="text-xs font-medium text-[#C6A75E] hover:underline">
+            Manage items
           </Link>
         </div>
 

@@ -282,6 +282,38 @@ router.patch(
   }),
 );
 
+router.delete(
+  '/:id',
+  requirePermission(PERMISSIONS.CUSTOMERS_UPDATE),
+  asyncHandler(async (req, res) => {
+    const customerId = toObjectId(String(req.params.id), 'customer id');
+    const customer = await CustomerModel.findById(customerId).lean();
+    if (!customer) throw new NotFoundError('Customer not found.');
+
+    await withTransaction(async (session) => {
+      // Preserve historical receipt & payment financial records by detaching customerId
+      // (customerSnapshot on receipts remains intact for accurate accounting & printouts).
+      await ReceiptModel.updateMany({ customerId }, { $set: { customerId: null } }, { session });
+      await PaymentModel.updateMany({ customerId }, { $set: { customerId: null } }, { session });
+      await LedgerEntryModel.deleteMany({ customerId }, { session });
+      await CustomerModel.deleteOne({ _id: customerId }, { session });
+
+      await recordAudit({
+        userId: req.user!.id,
+        userSnapshot: req.user!.username,
+        action: 'CUSTOMER_DELETED',
+        entityType: 'Customer',
+        entityId: String(customerId),
+        changes: { customerCode: customer.customerCode, name: customer.name, phone: customer.phone },
+        requestId: req.requestId,
+        session,
+      });
+    });
+
+    res.json({ success: true, data: { deleted: true, id: String(customerId) }, requestId: req.requestId });
+  }),
+);
+
 router.get(
   '/:id/receipts',
   requirePermission(PERMISSIONS.CUSTOMERS_VIEW),

@@ -9,7 +9,6 @@ import {
   CreditCard,
   FilePlus2,
   FileText,
-  FolderKanban,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -59,8 +58,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Business',
     items: [
       { to: '/customers', label: 'Customers', icon: Users, permission: PERMISSIONS.CUSTOMERS_VIEW },
-      { to: '/categories', label: 'Categories', icon: FolderKanban, permission: PERMISSIONS.CATEGORIES_VIEW },
-      { to: '/services', label: 'Services', icon: Wrench, permission: PERMISSIONS.SERVICES_VIEW },
+      { to: '/items', label: 'Items & Pricing', icon: Wrench, permission: PERMISSIONS.SERVICES_VIEW },
     ],
   },
   {

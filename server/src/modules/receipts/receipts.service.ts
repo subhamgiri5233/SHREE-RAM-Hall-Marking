@@ -651,3 +651,81 @@ export async function getReceiptPaymentAllocations(receiptId: string) {
     reversedAt: a.reversedAt ? new Date(a.reversedAt).toISOString() : null,
   }));
 }
+
+/**
+ * Owner-authorized atomic receipt deletion.
+ * Cleans up linked PaymentAllocations, sole Payments, FinancialAdjustments, and LedgerEntries
+ * inside a single MongoDB ACID transaction so dashboards & ledgers stay 100% reconciled.
+ * Writes an immutable AuditLog record preserving the deleted receipt metadata.
+ */
+export async function deleteReceiptAtomically(
+  receiptId: string,
+  actor: AuthUserContext,
+  requestId: string,
+) {
+  const { FinancialAdjustmentModel, PaymentModel } = await import('../../database/models/index.js');
+
+  return withTransaction(async (session) => {
+    const id = toObjectId(receiptId, 'receipt id');
+    const receipt = await ReceiptModel.findById(id).session(session);
+    if (!receipt) throw new NotFoundError('Receipt not found.');
+
+    const allocations = await PaymentAllocationModel.find({ receiptId: id }).session(session);
+    const affectedPaymentIds = [...new Set(allocations.map((a) => String(a.paymentId)))];
+
+    await PaymentAllocationModel.deleteMany({ receiptId: id }, { session });
+
+    const deletedPaymentIds: string[] = [];
+    for (const pid of affectedPaymentIds) {
+      const remainingAllocs = await PaymentAllocationModel.countDocuments({
+        paymentId: toObjectId(pid),
+      }).session(session);
+      if (remainingAllocs === 0) {
+        await PaymentModel.deleteOne({ _id: toObjectId(pid) }, { session });
+        await LedgerEntryModel.deleteMany({ paymentId: toObjectId(pid) }, { session });
+        await FinancialAdjustmentModel.deleteMany({ paymentId: toObjectId(pid) }, { session });
+        deletedPaymentIds.push(pid);
+      } else {
+        const removedSum = allocations
+          .filter((a) => String(a.paymentId) === pid && !a.reversedAt)
+          .reduce((sum, a) => sum + a.amountInPaise, 0);
+        if (removedSum > 0) {
+          await PaymentModel.updateOne(
+            { _id: toObjectId(pid) },
+            { $inc: { amountInPaise: -removedSum } },
+            { session },
+          );
+        }
+      }
+    }
+
+    await LedgerEntryModel.deleteMany({ receiptId: id }, { session });
+    await FinancialAdjustmentModel.deleteMany({ receiptId: id }, { session });
+    await ReceiptModel.deleteOne({ _id: id }, { session });
+
+    await recordAudit({
+      userId: actor.id,
+      userSnapshot: actor.username,
+      action: 'RECEIPT_DELETED',
+      entityType: 'Receipt',
+      entityId: String(id),
+      changes: {
+        receiptNumber: receipt.receiptNumber,
+        customerName: receipt.customerSnapshot?.name,
+        grandTotalInPaise: receipt.grandTotalInPaise,
+        paidAmountInPaise: receipt.paidAmountInPaise,
+        receiptStatus: receipt.receiptStatus,
+        deletedPaymentsCount: deletedPaymentIds.length,
+      },
+      requestId,
+      session,
+    });
+
+    return {
+      deleted: true,
+      id: String(id),
+      receiptNumber: receipt.receiptNumber,
+      deletedPaymentsCount: deletedPaymentIds.length,
+    };
+  });
+}
