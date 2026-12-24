@@ -12,6 +12,7 @@ build/
 .env
 .env.local
 .env.*.local
+render.env
 !.env.example
 
 # Logs

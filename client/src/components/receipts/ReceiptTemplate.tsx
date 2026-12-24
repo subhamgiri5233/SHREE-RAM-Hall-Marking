@@ -45,6 +45,12 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
             <img
               src={receipt.shopSnapshot?.receiptLogo || '/branding/sr-receipt-mono.svg'}
               alt="SR Logo"
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (!img.src.endsWith('/branding/sr-receipt-mono.svg')) {
+                  img.src = '/branding/sr-receipt-mono.svg';
+                }
+              }}
               className={effectiveWidth === '58mm' ? 'h-12 w-auto object-contain grayscale contrast-200' : 'h-14 w-auto object-contain grayscale contrast-200'}
             />
           </div>
