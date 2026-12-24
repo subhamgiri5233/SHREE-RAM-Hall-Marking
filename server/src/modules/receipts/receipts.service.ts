@@ -252,6 +252,50 @@ export async function createReceipt(input: any, actor: AuthUserContext, requestI
       phone: cust.phone,
       email: cust.email,
     };
+  } else if (input.walkInCustomer?.name?.trim()) {
+    // Auto-find or create Customer record so typed Name/Mobile/Address receipts automatically
+    // appear inside Customers, Customer Ledger, and Dashboard Total Customers KPI.
+    const rawName = input.walkInCustomer.name.trim();
+    const rawPhone = input.walkInCustomer.phone?.trim() || '';
+    const rawAddress = input.walkInCustomer.address?.trim() || '';
+    const { generateCustomerCode } = await import('../../services/counter.service.js');
+
+    let matched = rawPhone
+      ? await CustomerModel.findOne({ phone: rawPhone, name: rawName })
+          .collation({ locale: 'en', strength: 2 })
+          .exec()
+      : await CustomerModel.findOne({ name: rawName, phone: '' })
+          .collation({ locale: 'en', strength: 2 })
+          .exec();
+
+    if (!matched) {
+      const customerCode = await generateCustomerCode();
+      matched = await CustomerModel.create({
+        customerCode,
+        name: rawName,
+        businessName: '',
+        phone: rawPhone,
+        alternatePhone: '',
+        email: input.walkInCustomer.email?.trim() || '',
+        address: rawAddress,
+        notes: '',
+        creditLimitInPaise: 0,
+        isActive: true,
+      });
+    } else if (rawAddress && !matched.address) {
+      matched.address = rawAddress;
+      await matched.save();
+    }
+
+    customerId = matched._id;
+    customerSnapshot = {
+      customerCode: matched.customerCode,
+      name: matched.name,
+      businessName: matched.businessName,
+      address: rawAddress || matched.address,
+      phone: rawPhone || matched.phone,
+      email: matched.email,
+    };
   }
 
   const payments = input.saveAsDraft ? [] : (input.payments ?? []);
