@@ -105,6 +105,9 @@ export async function renderReceiptPdf(
       if (cfg.showCategoryName) {
         labelParts.push(`<div style="font-size:0.8em;color:#555;">[${escapeHtml(item.categoryNameSnapshot)}]</div>`);
       }
+      if (item.weightGrams) {
+        labelParts.push(`<div style="font-size:0.8em;color:#000;font-weight:600;">Wt: ${escapeHtml(item.weightGrams)} g</div>`);
+      }
       const qtyLabel = `${escapeHtml(formatQuantity(item.quantity))}${cfg.showBillingUnit ? ` ${escapeHtml(item.billingUnitSnapshot)}` : ''}`;
       return `
         <tr>

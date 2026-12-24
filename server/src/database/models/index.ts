@@ -268,6 +268,7 @@ export interface IReceiptItem {
   categoryNameSnapshot: string;
   billingUnitSnapshot: string;
   quantity: string;
+  weightGrams?: string;
   unitPriceInPaise: number;
   originalPriceInPaise: number;
   priceOverridden: boolean;
@@ -345,6 +346,7 @@ const ReceiptItemSchema = new Schema<IReceiptItem>(
     categoryNameSnapshot: { type: String, required: true },
     billingUnitSnapshot: { type: String, required: true },
     quantity: { type: String, required: true },
+    weightGrams: { type: String, default: '' },
     unitPriceInPaise: { type: Number, required: true, min: 0 },
     originalPriceInPaise: { type: Number, required: true, min: 0 },
     priceOverridden: { type: Boolean, default: false },

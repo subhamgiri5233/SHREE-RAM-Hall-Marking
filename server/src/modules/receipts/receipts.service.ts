@@ -75,6 +75,7 @@ interface BuildReceiptItemsInput {
   items: Array<{
     serviceId: string;
     quantity: number | string;
+    weightGrams?: string;
     overridePriceInPaise?: number;
     priceOverrideReason?: string;
     discount?: DiscountInput | null;
@@ -191,6 +192,7 @@ async function resolveAuthoritativeReceiptCalculation(
       categoryNameSnapshot: cat.name,
       billingUnitSnapshot: svc.billingUnit,
       quantity: qtyStr,
+      weightGrams: raw.weightGrams ? String(raw.weightGrams).trim() : '',
       unitPriceInPaise: unitPrice,
       originalPriceInPaise: svc.priceInPaise,
       priceOverridden,

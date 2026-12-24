@@ -16,7 +16,6 @@ import {
   calculateReceipt,
   derivePaymentStatus,
   formatINR,
-  percentToBps,
   PERMISSIONS,
   type PaperWidth,
   type ReceiptDTO,
@@ -48,10 +47,9 @@ interface DraftLine {
   categoryId: string;
   serviceId: string;
   quantity: string;
+  weightGrams: string;
   overridePriceRupees: string;
   priceOverrideReason: string;
-  discountType: 'FIXED' | 'PERCENT';
-  discountInput: string;
 }
 
 interface PaymentLine {
@@ -70,8 +68,6 @@ export function CreateReceiptPage() {
 
   const duplicateFrom = (location.state as { duplicateFrom?: ReceiptDTO } | null)?.duplicateFrom;
 
-  const canDiscount =
-    isOwner || can(PERMISSIONS.RECEIPTS_DISCOUNT_APPLY) || Boolean(settings?.allowEmployeeDiscounts);
   const canOverride =
     isOwner ||
     can(PERMISSIONS.RECEIPTS_PRICE_OVERRIDE) ||
@@ -82,8 +78,6 @@ export function CreateReceiptPage() {
   const [customerAddress, setCustomerAddress] = useState('');
 
   const [dueDate, setDueDate] = useState('');
-  const [overallDiscountType, setOverallDiscountType] = useState<'FIXED' | 'PERCENT'>('FIXED');
-  const [overallDiscountInput, setOverallDiscountInput] = useState('');
 
   const [lines, setLines] = useState<DraftLine[]>([
     {
@@ -91,10 +85,9 @@ export function CreateReceiptPage() {
       categoryId: '',
       serviceId: '',
       quantity: '1',
+      weightGrams: '',
       overridePriceRupees: '',
       priceOverrideReason: '',
-      discountType: 'FIXED',
-      discountInput: '',
     },
   ]);
 
@@ -123,10 +116,9 @@ export function CreateReceiptPage() {
         categoryId: item.categoryId,
         serviceId: item.serviceId,
         quantity: item.quantity,
+        weightGrams: item.weightGrams || '',
         overridePriceRupees: '',
         priceOverrideReason: '',
-        discountType: 'FIXED',
-        discountInput: '',
       })),
     );
     setIsDirty(true);
@@ -157,11 +149,6 @@ export function CreateReceiptPage() {
           canOverride && l.overridePriceRupees.trim() !== ''
             ? rupeesInputToPaise(l.overridePriceRupees)
             : svc.priceInPaise;
-        const discVal = l.discountInput.trim()
-          ? l.discountType === 'FIXED'
-            ? rupeesInputToPaise(l.discountInput)
-            : percentToBps(l.discountInput)
-          : 0;
         const taxBps = svc.taxConfiguration?.enabled
           ? svc.taxConfiguration.rateBps
           : settings?.taxConfiguration?.enabled
@@ -174,7 +161,6 @@ export function CreateReceiptPage() {
           calcInput: {
             unitPriceInPaise: unitPrice,
             quantity: l.quantity || '1',
-            discount: discVal > 0 ? { type: l.discountType, value: discVal } : null,
             taxRateBps: taxBps,
           },
         };
@@ -189,20 +175,14 @@ export function CreateReceiptPage() {
     if (validLines.length === 0) return { validLines: [], result: null, error: null };
 
     try {
-      const ovVal = overallDiscountInput.trim()
-        ? overallDiscountType === 'FIXED'
-          ? rupeesInputToPaise(overallDiscountInput)
-          : percentToBps(overallDiscountInput)
-        : 0;
       const result = calculateReceipt({
         lines: validLines.map((v) => v.calcInput),
-        overallDiscount: ovVal > 0 ? { type: overallDiscountType, value: ovVal } : null,
       });
       return { validLines, result, error: null };
     } catch (err) {
       return { validLines, result: null, error: err instanceof Error ? err.message : 'Invalid calculation' };
     }
-  }, [lines, serviceById, overallDiscountInput, overallDiscountType, settings, canOverride]);
+  }, [lines, serviceById, settings, canOverride]);
 
   const totalPaidPaise = payments.reduce((sum, p) => sum + rupeesInputToPaise(p.amountRupees), 0);
   const grandTotalPaise = previewCalc.result?.grandTotalInPaise ?? 0;
@@ -244,6 +224,7 @@ export function CreateReceiptPage() {
         categoryNameSnapshot: v.svc.categoryName || '',
         billingUnitSnapshot: v.svc.billingUnit,
         quantity: v.line.quantity,
+        weightGrams: v.line.weightGrams.trim(),
         unitPriceInPaise: v.unitPrice,
         originalPriceInPaise: v.svc.priceInPaise,
         priceOverridden: v.unitPrice !== v.svc.priceInPaise,
@@ -303,10 +284,9 @@ export function CreateReceiptPage() {
         categoryId: prev[prev.length - 1]?.categoryId || '',
         serviceId: '',
         quantity: '1',
+        weightGrams: '',
         overridePriceRupees: '',
         priceOverrideReason: '',
-        discountType: 'FIXED',
-        discountInput: '',
       },
     ]);
     setIsDirty(true);
@@ -317,7 +297,6 @@ export function CreateReceiptPage() {
     setCustomerPhone('');
     setCustomerAddress('');
     setDueDate('');
-    setOverallDiscountInput('');
     setPayments([]);
     setSavedReceipt(null);
     setLines([
@@ -326,10 +305,9 @@ export function CreateReceiptPage() {
         categoryId: '',
         serviceId: '',
         quantity: '1',
+        weightGrams: '',
         overridePriceRupees: '',
         priceOverrideReason: '',
-        discountType: 'FIXED',
-        discountInput: '',
       },
     ]);
     setIdempotencyKey(createIdempotencyKey());
@@ -369,34 +347,15 @@ export function CreateReceiptPage() {
         items: previewCalc.validLines.map((v) => ({
           serviceId: v.svc.id,
           quantity: v.line.quantity,
+          ...(v.line.weightGrams.trim() ? { weightGrams: v.line.weightGrams.trim() } : {}),
           ...(canOverride && v.line.overridePriceRupees.trim() !== ''
             ? {
                 overridePriceInPaise: rupeesInputToPaise(v.line.overridePriceRupees),
                 priceOverrideReason: v.line.priceOverrideReason.trim(),
               }
             : {}),
-          ...(canDiscount && v.line.discountInput.trim()
-            ? {
-                discount: {
-                  type: v.line.discountType,
-                  value:
-                    v.line.discountType === 'FIXED'
-                      ? rupeesInputToPaise(v.line.discountInput)
-                      : percentToBps(v.line.discountInput),
-                },
-              }
-            : {}),
         })),
-        overallDiscount:
-          canDiscount && overallDiscountInput.trim()
-            ? {
-                type: overallDiscountType,
-                value:
-                  overallDiscountType === 'FIXED'
-                    ? rupeesInputToPaise(overallDiscountInput)
-                    : percentToBps(overallDiscountInput),
-              }
-            : null,
+        overallDiscount: null,
         payments: options.saveAsDraft
           ? []
           : payments
@@ -593,7 +552,7 @@ export function CreateReceiptPage() {
                     <th className="py-2 pr-2">Item</th>
                     <th className="py-2 pr-2 w-28">Price (₹)</th>
                     <th className="py-2 pr-2 w-24">Qty</th>
-                    {canDiscount && <th className="py-2 pr-2 w-28">Discount</th>}
+                    <th className="py-2 pr-2 w-28">Weight (g)</th>
                     <th className="py-2 pr-2 text-right">Line Total</th>
                     <th className="py-2 w-8"></th>
                   </tr>
@@ -693,43 +652,24 @@ export function CreateReceiptPage() {
                             className="tabular-nums text-right"
                           />
                         </td>
-                        {canDiscount && (
-                          <td className="py-2 pr-2">
-                            <div className="flex gap-1">
-                              <Input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                placeholder="0"
-                                value={line.discountInput}
-                                onChange={(e) =>
-                                  setLines((prev) =>
-                                    prev.map((l) =>
-                                      l.uid === line.uid ? { ...l, discountInput: e.target.value } : l,
-                                    ),
-                                  )
-                                }
-                                className="w-16 tabular-nums"
-                              />
-                              <Select
-                                value={line.discountType}
-                                onChange={(e) =>
-                                  setLines((prev) =>
-                                    prev.map((l) =>
-                                      l.uid === line.uid
-                                        ? { ...l, discountType: e.target.value as 'FIXED' | 'PERCENT' }
-                                        : l,
-                                    ),
-                                  )
-                                }
-                                className="w-12 px-1"
-                              >
-                                <option value="FIXED">₹</option>
-                                <option value="PERCENT">%</option>
-                              </Select>
-                            </div>
-                          </td>
-                        )}
+                        <td className="py-2 pr-2">
+                          <Input
+                            type="number"
+                            min="0"
+                            step="0.001"
+                            placeholder="Optional"
+                            value={line.weightGrams}
+                            onChange={(e) => {
+                              setLines((prev) =>
+                                prev.map((l) =>
+                                  l.uid === line.uid ? { ...l, weightGrams: e.target.value } : l,
+                                ),
+                              );
+                              setIsDirty(true);
+                            }}
+                            className="tabular-nums text-right"
+                          />
+                        </td>
                         <td className="py-2 pr-2 text-right font-semibold tabular-nums">
                           {formatINR(lineTotal)}
                         </td>
@@ -770,35 +710,6 @@ export function CreateReceiptPage() {
                 <span>Subtotal</span>
                 <span>{formatINR(previewCalc.result?.subtotalInPaise ?? 0)}</span>
               </div>
-              <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                <span>Item Discounts</span>
-                <span>-{formatINR(previewCalc.result?.itemDiscountTotalInPaise ?? 0)}</span>
-              </div>
-
-              {canDiscount && (
-                <div className="flex items-center justify-between gap-2 py-1">
-                  <span className="text-slate-600 dark:text-slate-300">Overall Discount</span>
-                  <div className="flex gap-1">
-                    <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={overallDiscountInput}
-                      onChange={(e) => setOverallDiscountInput(e.target.value)}
-                      placeholder="0"
-                      className="h-7 w-20 text-right text-xs"
-                    />
-                    <Select
-                      value={overallDiscountType}
-                      onChange={(e) => setOverallDiscountType(e.target.value as 'FIXED' | 'PERCENT')}
-                      className="h-7 w-12 px-1 text-xs"
-                    >
-                      <option value="FIXED">₹</option>
-                      <option value="PERCENT">%</option>
-                    </Select>
-                  </div>
-                </div>
-              )}
 
               {(previewCalc.result?.taxInPaise ?? 0) > 0 && (
                 <div className="flex justify-between text-slate-600 dark:text-slate-300">

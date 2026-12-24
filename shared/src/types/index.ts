@@ -157,6 +157,7 @@ export interface ReceiptItemDTO {
   categoryNameSnapshot: string;
   billingUnitSnapshot: string;
   quantity: string;
+  weightGrams?: string;
   unitPriceInPaise: number;
   originalPriceInPaise: number;
   priceOverridden: boolean;

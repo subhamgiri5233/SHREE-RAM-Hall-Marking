@@ -151,6 +151,9 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
                   {cfg.showCategoryName && (
                     <div className="text-[0.78em] italic">[{item.categoryNameSnapshot}]</div>
                   )}
+                  {item.weightGrams && (
+                    <div className="text-[0.8em] font-medium">Wt: {item.weightGrams} g</div>
+                  )}
                 </td>
                 <td className="whitespace-nowrap py-1 px-1 text-right tabular-nums">
                   {formatINR(item.unitPriceInPaise, { symbol: false })}

@@ -151,6 +151,13 @@ export const updateCustomerSchema = createCustomerSchema.partial();
 export const receiptItemInputSchema = z.object({
   serviceId: objectIdSchema,
   quantity: z.union([z.number().positive(), z.string().trim().regex(/^\d+(\.\d{1,3})?$/)]),
+  /** Optional ornament weight in grams (e.g. "12.500") */
+  weightGrams: z
+    .string()
+    .trim()
+    .regex(/^(\d+(\.\d{1,3})?)?$/, 'Weight must be a valid number with up to 3 decimals.')
+    .optional()
+    .default(''),
   /** Optional override price (requires RECEIPTS_PRICE_OVERRIDE permission + reason) */
   overridePriceInPaise: z.number().int().min(0).max(100_000_000_00).optional(),
   priceOverrideReason: z.string().trim().max(240).optional(),
