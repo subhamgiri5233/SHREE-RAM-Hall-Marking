@@ -62,7 +62,7 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
             effectiveWidth === '58mm' ? 'text-[12px]' : isA4 ? 'text-xl' : 'text-[14px]'
           }`}
         >
-          {receipt.shopSnapshot?.shopName || 'SHREE RAM HALL MARKING'}
+          {receipt.shopSnapshot?.shopName || 'SREE RAM ASSAY AND HALLMARKING CENTRE'}
         </h2>
 
         {cfg.showShopAddress && receipt.shopSnapshot?.address && (

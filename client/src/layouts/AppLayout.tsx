@@ -121,10 +121,10 @@ export function AppLayout() {
           {!collapsed && (
             <div className="min-w-0">
               <div className="truncate font-serif text-sm font-bold tracking-wide text-white">
-                SHREE RAM
+                SREE RAM
               </div>
-              <div className="truncate text-[9px] font-medium uppercase tracking-[0.2em] text-[#C6A75E]">
-                Hall Marking
+              <div className="truncate text-[9px] font-medium uppercase tracking-[0.14em] text-[#C6A75E]">
+                Assay &amp; Hallmarking
               </div>
             </div>
           )}
@@ -245,7 +245,7 @@ export function AppLayout() {
             </button>
             <div className="hidden items-center gap-1.5 text-xs text-slate-500 sm:flex">
               <span className="font-semibold text-[#0F172A] dark:text-slate-100">
-                {settings?.shopName || 'SHREE RAM HALL MARKING'}
+                {settings?.shopName || 'SREE RAM ASSAY AND HALLMARKING CENTRE'}
               </span>
               {breadcrumbs.length > 0 && (
                 <>

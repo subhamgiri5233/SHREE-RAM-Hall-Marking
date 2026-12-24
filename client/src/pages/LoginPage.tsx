@@ -88,9 +88,9 @@ export function LoginPage() {
         <div className="relative z-10 flex items-center gap-3">
           <img src="/branding/sr-mark.svg" alt="SR" className="h-12 w-12 rounded-xl" />
           <div>
-            <div className="font-serif text-xl font-bold tracking-wider">SHREE RAM</div>
-            <div className="text-[11px] font-semibold uppercase tracking-[0.26em] text-[#C6A75E]">
-              Hall Marking
+            <div className="font-serif text-xl font-bold tracking-wider">SREE RAM</div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C6A75E]">
+              Assay &amp; Hallmarking Centre
             </div>
           </div>
         </div>
@@ -111,7 +111,7 @@ export function LoginPage() {
         </div>
 
         <div className="relative z-10 text-xs text-slate-500">
-          © {new Date().getFullYear()} SHREE RAM HALL MARKING. Authorized personnel only.
+          © {new Date().getFullYear()} SREE RAM ASSAY AND HALLMARKING CENTRE. Authorized personnel only.
         </div>
       </div>
 

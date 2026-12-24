@@ -648,10 +648,10 @@ export interface IShopSettings extends Document {
 const ShopSettingsSchema = new Schema<IShopSettings>(
   {
     singletonKey: { type: String, default: 'DEFAULT', unique: true },
-    shopName: { type: String, required: true, default: 'SHREE RAM HALL MARKING' },
+    shopName: { type: String, required: true, default: 'SREE RAM ASSAY AND HALLMARKING CENTRE' },
     logo: { type: String, default: '/branding/sr-logo-light.svg' },
     receiptLogo: { type: String, default: '/branding/sr-receipt-mono.svg' },
-    address: { type: String, default: '' },
+    address: { type: String, default: 'Kakdwip Purba Bajar, Baidyanath Market, South 24 Parganas, Kakdwip, West Bengal - 743347' },
     phone: { type: String, default: '' },
     email: { type: String, default: '' },
     optionalGSTIN: { type: String, default: '' },

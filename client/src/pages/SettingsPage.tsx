@@ -100,8 +100,8 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState({
-    shopName: settings?.shopName ?? 'SHREE RAM HALL MARKING',
-    address: settings?.address ?? '',
+    shopName: settings?.shopName ?? 'SREE RAM ASSAY AND HALLMARKING CENTRE',
+    address: settings?.address ?? 'Kakdwip Purba Bajar, Baidyanath Market, South 24 Parganas, Kakdwip, West Bengal - 743347',
     phone: settings?.phone ?? '',
     email: settings?.email ?? '',
     optionalGSTIN: settings?.optionalGSTIN ?? '',
