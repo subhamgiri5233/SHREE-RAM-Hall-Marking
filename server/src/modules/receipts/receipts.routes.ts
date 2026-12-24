@@ -85,7 +85,12 @@ router.get(
     const sort: Record<string, 1 | -1> = { [q.sortBy]: sortDir };
 
     const [docs, total] = await Promise.all([
-      ReceiptModel.find(filter).sort(sort).skip(skip).limit(q.limit).lean(),
+      ReceiptModel.find(filter)
+        .select('-shopSnapshot.receiptLogo')
+        .sort(sort)
+        .skip(skip)
+        .limit(q.limit)
+        .lean(),
       ReceiptModel.countDocuments(filter),
     ]);
 

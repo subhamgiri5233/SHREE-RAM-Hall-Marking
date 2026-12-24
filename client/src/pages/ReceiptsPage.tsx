@@ -426,7 +426,16 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
           <div className="space-y-4">
             <ReceiptTemplate
               ref={printRef}
-              receipt={activeReceipt}
+              receipt={{
+                ...activeReceipt,
+                shopSnapshot: {
+                  ...activeReceipt.shopSnapshot,
+                  receiptLogo:
+                    activeReceipt.shopSnapshot?.receiptLogo ||
+                    settings?.receiptLogo ||
+                    '/branding/sr-receipt-mono.svg',
+                },
+              }}
               paperWidth={paperWidth}
               timeZone={settings?.timezone}
               isDuplicate={printDuplicate}

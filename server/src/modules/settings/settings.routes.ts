@@ -14,11 +14,26 @@ import { recordAudit } from '../../services/audit.service.js';
 
 const MAX_LOGO_BYTES = 1024 * 1024; // 1 MiB safe limit for logos persisted in MongoDB
 
+// In-memory cache cuts 6+ redundant Atlas round-trips per dashboard/billing request
+let cachedSettings: IShopSettings | null = null;
+let cachedSettingsAt = 0;
+const SETTINGS_CACHE_TTL_MS = 30_000;
+
+export function invalidateSettingsCache(): void {
+  cachedSettings = null;
+  cachedSettingsAt = 0;
+}
+
 export async function getOrCreateShopSettings(): Promise<IShopSettings> {
+  if (cachedSettings && Date.now() - cachedSettingsAt < SETTINGS_CACHE_TTL_MS) {
+    return cachedSettings;
+  }
   let settings = await ShopSettingsModel.findOne({ singletonKey: 'DEFAULT' });
   if (!settings) {
     settings = await ShopSettingsModel.create({ singletonKey: 'DEFAULT' });
   }
+  cachedSettings = settings;
+  cachedSettingsAt = Date.now();
   return settings;
 }
 
@@ -109,6 +124,8 @@ router.patch(
       };
     }
     await s.save();
+    cachedSettings = s;
+    cachedSettingsAt = Date.now();
 
     await recordAudit({
       userId: req.user!.id,
@@ -148,6 +165,8 @@ router.post(
     const s = await getOrCreateShopSettings();
     s[target] = dataUrl;
     await s.save();
+    cachedSettings = s;
+    cachedSettingsAt = Date.now();
 
     await recordAudit({
       userId: req.user!.id,

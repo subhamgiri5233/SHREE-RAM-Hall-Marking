@@ -9,7 +9,8 @@ export async function connectDatabase(uri: string = env.MONGO_URI): Promise<type
 
   const conn = await mongoose.connect(uri, {
     autoIndex: env.NODE_ENV !== 'production',
-    maxPoolSize: 20,
+    maxPoolSize: 10,
+    minPoolSize: 1,
     serverSelectionTimeoutMS: 10000,
   });
   logger.info({ db: conn.connection.name }, 'Connected to MongoDB');
