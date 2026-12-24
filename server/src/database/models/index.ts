@@ -684,7 +684,7 @@ const ShopSettingsSchema = new Schema<IShopSettings>(
       showPaymentStatus: { type: Boolean, default: true },
       showPaymentBreakdown: { type: Boolean, default: false },
       showLogo: { type: Boolean, default: true },
-      showDuplicateLabel: { type: Boolean, default: true },
+      showDuplicateLabel: { type: Boolean, default: false },
     },
     paymentMethods: { type: [String], default: [...DEFAULT_PAYMENT_METHODS] },
     allowEmployeeDiscounts: { type: Boolean, default: false },

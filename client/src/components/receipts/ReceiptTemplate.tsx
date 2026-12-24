@@ -76,7 +76,7 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
           </p>
         )}
 
-        {isDuplicate && (
+        {isDuplicate && cfg.showDuplicateLabel === true && (
           <div className="mt-1.5 flex justify-center">
             <span className="border border-black px-2 py-0.5 text-[0.8em] font-bold uppercase tracking-wider">
               Duplicate Copy

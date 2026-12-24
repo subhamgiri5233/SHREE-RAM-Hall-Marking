@@ -29,6 +29,7 @@ export const api = axios.create({
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
   },
 });
 
@@ -36,6 +37,7 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (inMemoryAccessToken) {
     config.headers.Authorization = `Bearer ${inMemoryAccessToken}`;
   }
+  config.headers['X-Requested-With'] = 'XMLHttpRequest';
   const csrf = inMemoryCsrfToken || getCookieValue('srhm_csrf');
   if (csrf) {
     config.headers['X-CSRF-Token'] = csrf;
@@ -55,7 +57,10 @@ export async function attemptTokenRefresh(): Promise<string | null> {
         {},
         {
           withCredentials: true,
-          headers: csrf ? { 'X-CSRF-Token': csrf } : {},
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
+          },
         },
       );
       const nextToken = res.data?.data?.accessToken as string | undefined;

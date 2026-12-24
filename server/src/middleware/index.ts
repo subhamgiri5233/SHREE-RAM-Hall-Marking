@@ -79,15 +79,32 @@ export function csrfProtectionMiddleware(req: Request, _res: Response, next: Nex
   if (env.NODE_ENV === 'test') return next();
   const cookieToken = req.cookies?.[CSRF_COOKIE_NAME];
   const headerToken = req.headers[CSRF_HEADER_NAME];
+
+  // Primary defense: double-submit cookie match (works on same-origin & in-memory sessions)
   if (
-    typeof cookieToken !== 'string' ||
-    typeof headerToken !== 'string' ||
-    !cookieToken ||
-    !safeEqual(cookieToken, headerToken)
+    typeof cookieToken === 'string' &&
+    typeof headerToken === 'string' &&
+    cookieToken &&
+    safeEqual(cookieToken, headerToken)
   ) {
-    return next(new ForbiddenError('Invalid or missing CSRF token.', 'CSRF_INVALID'));
+    return next();
   }
-  next();
+
+  // Cross-origin SPA reload fallback (e.g., Render frontend & backend on separate *.onrender.com subdomains):
+  // `document.cookie` cannot read the API subdomain's cookie after a full page reload.
+  // Require BOTH an explicitly allowlisted `Origin` header AND a non-simple `X-Requested-With` header
+  // (forces CORS preflight, unforgeable by HTML forms or simple cross-site requests).
+  const origin = req.headers.origin;
+  const requestedWith = req.headers['x-requested-with'];
+  if (
+    typeof origin === 'string' &&
+    corsAllowedOrigins.includes(origin.replace(/\/+$/, '')) &&
+    requestedWith === 'XMLHttpRequest'
+  ) {
+    return next();
+  }
+
+  return next(new ForbiddenError('Invalid or missing CSRF token.', 'CSRF_INVALID'));
 }
 
 export const generalRateLimiter = rateLimit({

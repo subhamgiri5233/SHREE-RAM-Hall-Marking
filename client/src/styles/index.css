@@ -16,6 +16,17 @@
     outline-offset: 2px;
   }
 
+  /* Hide ugly native white up/down number input spinners across browsers */
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
   /* Prevent jarring browser focus box around clicked Recharts SVG sectors/bars */
   .recharts-wrapper,
   .recharts-wrapper:focus,

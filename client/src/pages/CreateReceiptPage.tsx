@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Save,
   Trash2,
-  UserPlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -20,7 +19,6 @@ import {
   percentToBps,
   PERMISSIONS,
   type CategoryDTO,
-  type CustomerDTO,
   type PaperWidth,
   type ReceiptDTO,
   type ServiceDTO,
@@ -81,16 +79,10 @@ export function CreateReceiptPage() {
     can(PERMISSIONS.RECEIPTS_PRICE_OVERRIDE) ||
     Boolean(settings?.allowEmployeePriceOverrides);
 
-  const [customerMode, setCustomerMode] = useState<'existing' | 'walkin'>('walkin');
-  const [customerSearch, setCustomerSearch] = useState('');
-  const [selectedCustomer, setSelectedCustomer] = useState<CustomerDTO | null>(null);
-  const [walkInName, setWalkInName] = useState('');
-  const [walkInPhone, setWalkInPhone] = useState('');
-  const [walkInAddress, setWalkInAddress] = useState('');
-  const [quickCustOpen, setQuickCustOpen] = useState(false);
-  const [newCust, setNewCust] = useState({ name: '', phone: '', address: '', businessName: '' });
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
 
-  const [customerReference, setCustomerReference] = useState('');
   const [notes, setNotes] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [overallDiscountType, setOverallDiscountType] = useState<'FIXED' | 'PERCENT'>('FIXED');
@@ -127,19 +119,12 @@ export function CreateReceiptPage() {
     queryFn: async () => (await api.get('/services?status=active')).data.data as ServiceDTO[],
   });
 
-  const { data: customers = [] } = useQuery({
-    queryKey: ['customers-search', customerSearch],
-    queryFn: async () =>
-      (await api.get(`/customers?limit=20&search=${encodeURIComponent(customerSearch)}`)).data
-        .data as CustomerDTO[],
-  });
-
   // Hydrate duplicate draft once
   useEffect(() => {
     if (!duplicateFrom) return;
-    setWalkInName(duplicateFrom.customerSnapshot.name);
-    setWalkInPhone(duplicateFrom.customerSnapshot.phone);
-    setWalkInAddress(duplicateFrom.customerSnapshot.address);
+    setCustomerName(duplicateFrom.customerSnapshot.name);
+    setCustomerPhone(duplicateFrom.customerSnapshot.phone);
+    setCustomerAddress(duplicateFrom.customerSnapshot.address);
     setLines(
       duplicateFrom.items.map((item) => ({
         uid: crypto.randomUUID(),
@@ -230,8 +215,6 @@ export function CreateReceiptPage() {
   const totalPaidPaise = payments.reduce((sum, p) => sum + rupeesInputToPaise(p.amountRupees), 0);
   const grandTotalPaise = previewCalc.result?.grandTotalInPaise ?? 0;
   const currentDuePaise = Math.max(0, grandTotalPaise - totalPaidPaise);
-  const previousDuePaise = selectedCustomer?.outstandingDueInPaise ?? 0;
-  const totalCustomerOutstandingAfter = previousDuePaise + currentDuePaise;
   const paymentStatus = derivePaymentStatus(grandTotalPaise, Math.min(totalPaidPaise, grandTotalPaise));
 
   const previewReceiptDTO: ReceiptDTO = useMemo(() => {
@@ -239,21 +222,12 @@ export function CreateReceiptPage() {
     return {
       id: 'preview',
       receiptNumber: 'PREVIEW',
-      customerId: selectedCustomer?.id ?? null,
-      customerSnapshot: selectedCustomer
-        ? {
-            customerCode: selectedCustomer.customerCode,
-            name: selectedCustomer.name,
-            businessName: selectedCustomer.businessName,
-            address: selectedCustomer.address,
-            phone: selectedCustomer.phone,
-            email: selectedCustomer.email,
-          }
-        : {
-            name: walkInName || 'Walk-in Customer',
-            address: walkInAddress,
-            phone: walkInPhone,
-          },
+      customerId: null,
+      customerSnapshot: {
+        name: customerName.trim() || 'Customer Name',
+        address: customerAddress.trim(),
+        phone: customerPhone.trim(),
+      },
       shopSnapshot: {
         shopName: settings?.shopName || 'SHREE RAM HALL MARKING',
         address: settings?.address || '',
@@ -299,7 +273,7 @@ export function CreateReceiptPage() {
       paymentStatus,
       receiptStatus: 'DRAFT',
       dueDate: dueDate || null,
-      customerReference,
+      customerReference: '',
       notes,
       finalizedAt: null,
       voidedAt: null,
@@ -310,10 +284,9 @@ export function CreateReceiptPage() {
     };
   }, [
     savedReceipt,
-    selectedCustomer,
-    walkInName,
-    walkInAddress,
-    walkInPhone,
+    customerName,
+    customerAddress,
+    customerPhone,
     settings,
     paperWidth,
     user,
@@ -323,7 +296,6 @@ export function CreateReceiptPage() {
     currentDuePaise,
     paymentStatus,
     dueDate,
-    customerReference,
     notes,
   ]);
 
@@ -350,11 +322,9 @@ export function CreateReceiptPage() {
   };
 
   const resetForm = () => {
-    setSelectedCustomer(null);
-    setWalkInName('');
-    setWalkInPhone('');
-    setWalkInAddress('');
-    setCustomerReference('');
+    setCustomerName('');
+    setCustomerPhone('');
+    setCustomerAddress('');
     setNotes('');
     setDueDate('');
     setOverallDiscountInput('');
@@ -376,25 +346,14 @@ export function CreateReceiptPage() {
     setIsDirty(false);
   };
 
-  const handleQuickCreateCustomer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await api.post('/customers', newCust);
-      setSelectedCustomer(res.data.data);
-      setCustomerMode('existing');
-      setQuickCustOpen(false);
-      setNewCust({ name: '', phone: '', address: '', businessName: '' });
-      toast.success('Customer created and selected.');
-      queryClient.invalidateQueries({ queryKey: ['customers-search'] });
-    } catch (err) {
-      toast.error(getApiErrorMessage(err));
-    }
-  };
-
   const submitReceipt = async (options: {
     saveAsDraft: boolean;
     afterAction?: 'print' | 'pdf';
   }) => {
+    if (!customerName.trim()) {
+      toast.error('Please enter the customer name.');
+      return;
+    }
     if (previewCalc.validLines.length === 0) {
       toast.error('Add at least one valid service item.');
       return;
@@ -411,15 +370,12 @@ export function CreateReceiptPage() {
     setSubmitting(true);
     try {
       const payload = {
-        customerId: customerMode === 'existing' ? selectedCustomer?.id ?? null : null,
-        walkInCustomer:
-          customerMode === 'walkin'
-            ? {
-                name: walkInName.trim() || 'Walk-in Customer',
-                phone: walkInPhone.trim(),
-                address: walkInAddress.trim(),
-              }
-            : undefined,
+        customerId: null,
+        walkInCustomer: {
+          name: customerName.trim(),
+          phone: customerPhone.trim(),
+          address: customerAddress.trim(),
+        },
         items: previewCalc.validLines.map((v) => ({
           serviceId: v.svc.id,
           quantity: v.line.quantity,
@@ -460,7 +416,7 @@ export function CreateReceiptPage() {
                 amountInPaise: rupeesInputToPaise(p.amountRupees),
                 transactionReference: p.transactionReference.trim(),
               })),
-        customerReference: customerReference.trim(),
+        customerReference: '',
         notes: notes.trim(),
         dueDate: dueDate || null,
         saveAsDraft: options.saveAsDraft,
@@ -575,119 +531,48 @@ export function CreateReceiptPage() {
         <div className="space-y-4 xl:col-span-2">
           {/* Customer Section */}
           <Card className="p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                1. Customer Information
-              </h2>
-              <div className="flex items-center gap-2">
-                <div className="flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustomerMode('walkin');
-                      setSelectedCustomer(null);
-                    }}
-                    className={`rounded-md px-3 py-1 text-xs font-medium ${
-                      customerMode === 'walkin'
-                        ? 'bg-[#0F172A] text-white dark:bg-[#C6A75E] dark:text-[#0F172A]'
-                        : 'text-slate-500'
-                    }`}
-                  >
-                    Walk-in
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCustomerMode('existing')}
-                    className={`rounded-md px-3 py-1 text-xs font-medium ${
-                      customerMode === 'existing'
-                        ? 'bg-[#0F172A] text-white dark:bg-[#C6A75E] dark:text-[#0F172A]'
-                        : 'text-slate-500'
-                    }`}
-                  >
-                    Existing Customer
-                  </button>
-                </div>
-                <Button size="sm" variant="secondary" onClick={() => setQuickCustOpen(true)}>
-                  <UserPlus className="h-3.5 w-3.5" /> Quick Add
-                </Button>
+            <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">
+              1. Customer Information
+            </h2>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <Label>Customer Name *</Label>
+                <Input
+                  required
+                  value={customerName}
+                  onChange={(e) => {
+                    setCustomerName(e.target.value);
+                    setIsDirty(true);
+                  }}
+                  placeholder="Enter customer name"
+                />
+              </div>
+              <div>
+                <Label>Mobile Number</Label>
+                <Input
+                  value={customerPhone}
+                  onChange={(e) => {
+                    setCustomerPhone(e.target.value);
+                    setIsDirty(true);
+                  }}
+                  placeholder="Enter mobile number"
+                />
+              </div>
+              <div>
+                <Label>Address</Label>
+                <Input
+                  value={customerAddress}
+                  onChange={(e) => {
+                    setCustomerAddress(e.target.value);
+                    setIsDirty(true);
+                  }}
+                  placeholder="Enter address"
+                />
               </div>
             </div>
 
-            {customerMode === 'walkin' ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
-                  <Label>Customer Name</Label>
-                  <Input
-                    value={walkInName}
-                    onChange={(e) => {
-                      setWalkInName(e.target.value);
-                      setIsDirty(true);
-                    }}
-                    placeholder="Walk-in Customer"
-                  />
-                </div>
-                <div>
-                  <Label>Mobile (optional)</Label>
-                  <Input
-                    value={walkInPhone}
-                    onChange={(e) => setWalkInPhone(e.target.value)}
-                    placeholder="10-digit phone"
-                  />
-                </div>
-                <div>
-                  <Label>Address (optional)</Label>
-                  <Input
-                    value={walkInAddress}
-                    onChange={(e) => setWalkInAddress(e.target.value)}
-                    placeholder="Market / City"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                <Input
-                  value={customerSearch}
-                  onChange={(e) => setCustomerSearch(e.target.value)}
-                  placeholder="Search by customer name, business name, phone or code..."
-                />
-                <Select
-                  value={selectedCustomer?.id ?? ''}
-                  onChange={(e) => {
-                    const found = customers.find((c) => c.id === e.target.value) ?? null;
-                    setSelectedCustomer(found);
-                    setIsDirty(true);
-                  }}
-                >
-                  <option value="">-- Select a customer --</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} {c.phone ? `(${c.phone})` : ''} — {c.customerCode}
-                    </option>
-                  ))}
-                </Select>
-                {selectedCustomer && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-900">
-                    <div>
-                      <span className="font-semibold">{selectedCustomer.name}</span>
-                      {selectedCustomer.address && ` · ${selectedCustomer.address}`}
-                    </div>
-                    <div className="font-semibold text-[#D97706] tabular-nums">
-                      Previous Due: {formatINR(previousDuePaise)}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <Label>Customer Reference</Label>
-                <Input
-                  value={customerReference}
-                  onChange={(e) => setCustomerReference(e.target.value)}
-                  placeholder="Optional lot / slip ref"
-                />
-              </div>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label>Due Date (optional)</Label>
                 <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
@@ -1085,18 +970,6 @@ export function CreateReceiptPage() {
                 <span>Current Receipt Due</span>
                 <span>{formatINR(currentDuePaise)}</span>
               </div>
-              {selectedCustomer && (
-                <>
-                  <div className="flex justify-between text-slate-500">
-                    <span>Previous Customer Dues (separate)</span>
-                    <span>{formatINR(previousDuePaise)}</span>
-                  </div>
-                  <div className="flex justify-between border-t border-dashed border-slate-300 pt-1.5 font-semibold text-slate-800 dark:border-slate-700 dark:text-slate-100">
-                    <span>Total Balance After Receipt</span>
-                    <span>{formatINR(totalCustomerOutstandingAfter)}</span>
-                  </div>
-                </>
-              )}
               <div className="flex items-center justify-between pt-1">
                 <span className="text-slate-500">Payment Status</span>
                 <StatusBadge status={paymentStatus} />
@@ -1176,52 +1049,6 @@ export function CreateReceiptPage() {
             </Button>
           )}
         </div>
-      </Modal>
-
-      {/* Quick Create Customer Modal */}
-      <Modal
-        open={quickCustOpen}
-        onClose={() => setQuickCustOpen(false)}
-        title="Quick Add Customer"
-        maxWidth="max-w-md"
-      >
-        <form onSubmit={handleQuickCreateCustomer} className="space-y-3">
-          <div>
-            <Label>Customer Name *</Label>
-            <Input
-              required
-              value={newCust.name}
-              onChange={(e) => setNewCust({ ...newCust, name: e.target.value })}
-            />
-          </div>
-          <div>
-            <Label>Business / Shop Name</Label>
-            <Input
-              value={newCust.businessName}
-              onChange={(e) => setNewCust({ ...newCust, businessName: e.target.value })}
-            />
-          </div>
-          <div>
-            <Label>Mobile Number</Label>
-            <Input
-              value={newCust.phone}
-              onChange={(e) => setNewCust({ ...newCust, phone: e.target.value })}
-            />
-          </div>
-          <div>
-            <Label>Address</Label>
-            <Input
-              value={newCust.address}
-              onChange={(e) => setNewCust({ ...newCust, address: e.target.value })}
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setQuickCustOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit">Save Customer</Button>
-          </div>
-        </form>
       </Modal>
     </div>
   );

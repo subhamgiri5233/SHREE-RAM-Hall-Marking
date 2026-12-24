@@ -90,23 +90,23 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
     documentTitle: activeReceipt?.receiptNumber || 'Receipt',
   });
 
-  const openAndPrint = async (r: ReceiptDTO, duplicate: boolean) => {
+  const openAndPrint = async (r: ReceiptDTO) => {
     setActiveReceipt(r);
-    setPrintDuplicate(duplicate);
-    if (duplicate && r.receiptStatus === 'FINALIZED') {
+    setPrintDuplicate(false);
+    if (r.receiptStatus === 'FINALIZED') {
       try {
         await api.post(`/receipts/${r.id}/reprint`);
       } catch {
-        // Non-blocking
+        // Non-blocking audit counter increment
       }
     }
     setTimeout(() => triggerPrint(), 120);
   };
 
-  const handleDownloadPdf = async (r: ReceiptDTO, duplicate = false) => {
+  const handleDownloadPdf = async (r: ReceiptDTO) => {
     try {
       const res = await api.get(
-        `/receipts/${r.id}/pdf?paperWidth=${paperWidth}&duplicate=${duplicate}`,
+        `/receipts/${r.id}/pdf?paperWidth=${paperWidth}&duplicate=false`,
         { responseType: 'blob' },
       );
       triggerBlobDownload(res.data, `${r.receiptNumber || 'draft-receipt'}.pdf`);
@@ -325,8 +325,8 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                           <>
                             <button
                               type="button"
-                              title="Print / Reprint"
-                              onClick={() => void openAndPrint(r, true)}
+                              title="Print Receipt"
+                              onClick={() => void openAndPrint(r)}
                               className="rounded p-1.5 text-slate-600 hover:bg-slate-100"
                             >
                               <Printer className="h-3.5 w-3.5" />
@@ -334,7 +334,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                             <button
                               type="button"
                               title="Download PDF"
-                              onClick={() => void handleDownloadPdf(r, false)}
+                              onClick={() => void handleDownloadPdf(r)}
                               className="rounded p-1.5 text-slate-600 hover:bg-slate-100"
                             >
                               <Download className="h-3.5 w-3.5" />
@@ -424,12 +424,9 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
               isDuplicate={printDuplicate}
             />
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" onClick={() => setPrintDuplicate((d) => !d)}>
-                {printDuplicate ? 'Hide Duplicate Label' : 'Show Duplicate Label'}
-              </Button>
               {activeReceipt.receiptStatus === 'FINALIZED' && (
                 <>
-                  <Button variant="secondary" onClick={() => void handleDownloadPdf(activeReceipt, printDuplicate)}>
+                  <Button variant="secondary" onClick={() => void handleDownloadPdf(activeReceipt)}>
                     <Download className="h-4 w-4" /> PDF
                   </Button>
                   <Button onClick={() => triggerPrint()}>

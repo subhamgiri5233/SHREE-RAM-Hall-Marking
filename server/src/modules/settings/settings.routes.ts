@@ -1,11 +1,7 @@
-import path from 'node:path';
-import fs from 'node:fs/promises';
-import crypto from 'node:crypto';
 import multer from 'multer';
 import { Router } from 'express';
 import { PERMISSIONS, updateSettingsSchema } from '@shree-ram/shared';
 import { ShopSettingsModel, type IShopSettings } from '../../database/models/index.js';
-import { env } from '../../config/env.js';
 import { BadRequestError } from '../../errors/AppError.js';
 import {
   asyncHandler,
@@ -15,6 +11,8 @@ import {
 } from '../../middleware/index.js';
 import { detectSafeImageMime } from '../../utils/http.js';
 import { recordAudit } from '../../services/audit.service.js';
+
+const MAX_LOGO_BYTES = 1024 * 1024; // 1 MiB safe limit for logos persisted in MongoDB
 
 export async function getOrCreateShopSettings(): Promise<IShopSettings> {
   let settings = await ShopSettingsModel.findOne({ singletonKey: 'DEFAULT' });
@@ -54,7 +52,7 @@ export function toSettingsDTO(s: IShopSettings) {
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: env.MAX_UPLOAD_SIZE_BYTES },
+  limits: { fileSize: MAX_LOGO_BYTES },
 });
 
 const router = Router();
@@ -143,20 +141,12 @@ router.post(
       );
     }
 
-    const extMap: Record<string, string> = {
-      'image/png': 'png',
-      'image/jpeg': 'jpg',
-      'image/webp': 'webp',
-    };
-    const ext = extMap[detectedMime];
-    const filename = `${target}-${crypto.randomUUID()}.${ext}`;
-    const uploadsRoot = path.resolve(process.cwd(), env.UPLOAD_DIR);
-    await fs.mkdir(uploadsRoot, { recursive: true });
-    await fs.writeFile(path.join(uploadsRoot, filename), file.buffer);
-
-    const publicUrl = `/uploads/${filename}`;
+    // Persist validated logo directly in MongoDB as a base64 data URI.
+    // This works reliably across ephemeral cloud hosts (e.g., Render Free Tier),
+    // separate frontend/backend domains, thermal printing, and sandboxed PDF rendering.
+    const dataUrl = `data:${detectedMime};base64,${file.buffer.toString('base64')}`;
     const s = await getOrCreateShopSettings();
-    s[target] = publicUrl;
+    s[target] = dataUrl;
     await s.save();
 
     await recordAudit({
@@ -165,13 +155,13 @@ router.post(
       action: 'SETTINGS_LOGO_UPLOADED',
       entityType: 'ShopSettings',
       entityId: String(s._id),
-      changes: { target, mime: detectedMime, size: file.size },
+      changes: { target, mime: detectedMime, size: file.size, storage: 'mongodb-data-uri' },
       requestId: req.requestId,
     });
 
     res.json({
       success: true,
-      data: { target, url: publicUrl, settings: toSettingsDTO(s) },
+      data: { target, url: dataUrl, settings: toSettingsDTO(s) },
       requestId: req.requestId,
     });
   }),

@@ -67,7 +67,14 @@ export function createApp() {
       },
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'Idempotency-Key', 'X-Request-Id'],
+      allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-CSRF-Token',
+        'X-Requested-With',
+        'Idempotency-Key',
+        'X-Request-Id',
+      ],
       exposedHeaders: ['X-Request-Id', 'Content-Disposition'],
     }),
   );
@@ -89,7 +96,8 @@ export function createApp() {
     );
   }
 
-  // Serve validated uploaded branding logos with safe headers
+  // Notice: New uploaded branding logos are stored as base64 data URIs in MongoDB.
+  // Keeping `/uploads` mounted only serves any legacy local files in development.
   const uploadsPath = path.resolve(process.cwd(), env.UPLOAD_DIR);
   app.use(
     '/uploads',

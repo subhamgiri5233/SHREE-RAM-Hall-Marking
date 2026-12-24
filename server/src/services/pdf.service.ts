@@ -7,6 +7,7 @@ import {
   type ReceiptDTO,
 } from '@shree-ram/shared';
 import { env } from '../config/env.js';
+import { AppError } from '../errors/AppError.js';
 import { escapeHtml } from '../utils/http.js';
 
 const INLINE_SR_THERMAL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 110" width="90" height="55" style="display:block;margin:0 auto 4px auto;">
@@ -17,17 +18,30 @@ const INLINE_SR_THERMAL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="
 </svg>`;
 
 async function htmlToPdfBuffer(html: string, paperWidth: PaperWidth): Promise<Buffer> {
-  const browser = await puppeteer.launch({
-    headless: env.PUPPETEER_HEADLESS,
-    ...(env.PUPPETEER_EXECUTABLE_PATH ? { executablePath: env.PUPPETEER_EXECUTABLE_PATH } : {}),
-    args: [
-      '--no-sandbox',
-      '--disable-setuid-sandbox',
-      '--disable-dev-shm-usage',
-      '--disable-gpu',
-      '--disable-extensions',
-    ],
-  });
+  let browser: Awaited<ReturnType<typeof puppeteer.launch>>;
+  try {
+    browser = await puppeteer.launch({
+      headless: env.PUPPETEER_HEADLESS,
+      ...(env.PUPPETEER_EXECUTABLE_PATH ? { executablePath: env.PUPPETEER_EXECUTABLE_PATH } : {}),
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+        '--disable-extensions',
+      ],
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (/Could not find Chrome|Failed to launch|ENOENT|executable/i.test(msg)) {
+      throw new AppError(
+        'Server-side PDF generation is unavailable on this host (Chromium is not installed). Please use the Print button and choose "Save as PDF".',
+        503,
+        'PDF_ENGINE_UNAVAILABLE',
+      );
+    }
+    throw err;
+  }
 
   try {
     const page = await browser.newPage();
@@ -151,13 +165,19 @@ export async function renderReceiptPdf(
 </style>
 </head>
 <body>
-  ${cfg.showLogo !== false ? INLINE_SR_THERMAL_SVG : ''}
+  ${
+    cfg.showLogo !== false
+      ? /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(receipt.shopSnapshot.receiptLogo || '')
+        ? `<img src="${escapeHtml(receipt.shopSnapshot.receiptLogo)}" alt="Logo" style="display:block;margin:0 auto 4px auto;max-height:56px;max-width:160px;object-fit:contain;filter:grayscale(1) contrast(2);" />`
+        : INLINE_SR_THERMAL_SVG
+      : ''
+  }
   <div class="shop-name">${escapeHtml(receipt.shopSnapshot.shopName)}</div>
   ${cfg.showShopAddress && receipt.shopSnapshot.address ? `<div class="center" style="font-size:0.85em;">${escapeHtml(receipt.shopSnapshot.address)}</div>` : ''}
   ${cfg.showShopPhone && receipt.shopSnapshot.phone ? `<div class="center" style="font-size:0.85em;">Tel: ${escapeHtml(receipt.shopSnapshot.phone)}</div>` : ''}
   ${cfg.showShopEmail && receipt.shopSnapshot.email ? `<div class="center" style="font-size:0.85em;">${escapeHtml(receipt.shopSnapshot.email)}</div>` : ''}
   ${cfg.showGSTIN && receipt.shopSnapshot.optionalGSTIN ? `<div class="center" style="font-size:0.85em;">GSTIN: ${escapeHtml(receipt.shopSnapshot.optionalGSTIN)}</div>` : ''}
-  ${options.duplicate ? `<div class="center" style="font-weight:700;font-size:0.85em;margin-top:4px;border:1px solid #000;padding:1px 4px;display:inline-block;">DUPLICATE COPY</div>` : ''}
+  ${options.duplicate && cfg.showDuplicateLabel === true ? `<div class="center" style="font-weight:700;font-size:0.85em;margin-top:4px;border:1px solid #000;padding:1px 4px;display:inline-block;">DUPLICATE COPY</div>` : ''}
   ${receipt.receiptStatus === 'VOID' ? `<div class="center" style="font-weight:700;font-size:1.1em;margin-top:4px;">*** VOIDED RECEIPT ***</div>` : ''}
 
   <div class="meta-row">
