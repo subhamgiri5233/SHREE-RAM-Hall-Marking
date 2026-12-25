@@ -4,9 +4,17 @@
 
 @layer base {
   html {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
     overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .font-serif {
+    font-family: ui-serif, Georgia, Cambria, 'Times New Roman', 'Noto Serif Bengali', 'Noto Sans Bengali', serif;
+  }
+
+  .font-bengali {
+    font-family: 'Noto Sans Bengali', 'Inter', system-ui, sans-serif;
   }
 
   body {

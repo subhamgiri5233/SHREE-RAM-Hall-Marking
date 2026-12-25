@@ -6,6 +6,7 @@ import {
   type PaperWidth,
   type ReceiptDTO,
 } from '@shree-ram/shared';
+import { pickPdfFont, registerBengaliFonts } from './pdfFonts.js';
 
 const MM_TO_PT = 2.8346456693;
 
@@ -89,6 +90,10 @@ export async function renderReceiptPdf(
   const left = marginX;
   const right = pageWidth - marginX;
   let y = marginTop;
+  const bengaliReady = registerBengaliFonts(doc);
+  const fReg = (t?: string) => pickPdfFont(t, bengaliReady, 'regular');
+  const fBold = (t?: string) => pickPdfFont(t, bengaliReady, 'bold');
+  const fSerif = (t?: string) => pickPdfFont(t, bengaliReady, 'serif-bold');
 
   // 1. Centered Logo (uses validated PNG/JPEG base64 data URI from MongoDB if present)
   if (cfg.showLogo !== false) {
@@ -112,7 +117,7 @@ export async function renderReceiptPdf(
 
   // 2. Shop Name & Address
   doc
-    .font('Times-Bold')
+    .font(fSerif(receipt.shopSnapshot.shopName))
     .fontSize(isA4 ? 16 : options.paperWidth === '58mm' ? 9.5 : 11)
     .fillColor('#000000')
     .text(receipt.shopSnapshot.shopName || 'SREE RAM ASSAY AND HALLMARKING CENTRE', left, y, {
@@ -121,11 +126,11 @@ export async function renderReceiptPdf(
     });
   y = doc.y + 1;
 
-  const subStyle = () =>
-    doc.font('Helvetica').fontSize(baseFontSize - 1).fillColor('#000000');
+  const subStyle = (t?: string) =>
+    doc.font(fReg(t)).fontSize(baseFontSize - 1).fillColor('#000000');
 
   if (cfg.showShopAddress && receipt.shopSnapshot.address) {
-    subStyle().text(receipt.shopSnapshot.address, left, y, {
+    subStyle(receipt.shopSnapshot.address).text(receipt.shopSnapshot.address, left, y, {
       width: contentWidth,
       align: 'center',
     });
@@ -177,7 +182,8 @@ export async function renderReceiptPdf(
   doc.font('Helvetica').fontSize(baseFontSize);
   doc.text(`Date ${receiptDate}`, left, y, { width: contentWidth * 0.52, align: 'left', lineBreak: false });
   if (cfg.showSalesperson !== false) {
-    doc.text(`Sales: ${receipt.salespersonSnapshot.name}`, left + contentWidth * 0.48, y, {
+    const spText = `Sales: ${receipt.salespersonSnapshot.name}`;
+    doc.font(fReg(spText)).text(spText, left + contentWidth * 0.48, y, {
       width: contentWidth * 0.52,
       align: 'right',
       lineBreak: false,
@@ -201,11 +207,13 @@ export async function renderReceiptPdf(
   y = doc.y + 6;
 
   // 5. Customer block
-  doc.font('Helvetica').fontSize(baseFontSize);
-  doc.text(`Customer : ${receipt.customerSnapshot.name || ''}`, left, y, { width: contentWidth });
+  const custLine = `Customer : ${receipt.customerSnapshot.name || ''}`;
+  doc.font(fReg(custLine)).fontSize(baseFontSize);
+  doc.text(custLine, left, y, { width: contentWidth });
   y = doc.y + 1;
   if (cfg.showCustomerAddress !== false) {
-    doc.text(`Address : ${receipt.customerSnapshot.address || ''}`, left, y, { width: contentWidth });
+    const addrLine = `Address : ${receipt.customerSnapshot.address || ''}`;
+    doc.font(fReg(addrLine)).text(addrLine, left, y, { width: contentWidth });
     y = doc.y + 1;
   }
   if (cfg.showCustomerPhone !== false) {
@@ -235,12 +243,12 @@ export async function renderReceiptPdf(
   for (const item of receipt.items) {
     const rowTop = y;
     const primaryLabel = cfg.showServiceCode ? item.serviceCodeSnapshot : item.serviceNameSnapshot;
-    doc.font('Helvetica-Bold').fontSize(baseFontSize);
+    doc.font(fBold(primaryLabel)).fontSize(baseFontSize);
     doc.text(primaryLabel, left, y, { width: colItemW - 2 });
     let itemBottom = doc.y;
 
     if (cfg.showServiceCode && item.serviceNameSnapshot !== item.serviceCodeSnapshot) {
-      doc.font('Helvetica').fontSize(baseFontSize - 1);
+      doc.font(fReg(item.serviceNameSnapshot)).fontSize(baseFontSize - 1);
       doc.text(item.serviceNameSnapshot, left, itemBottom, { width: colItemW - 2 });
       itemBottom = doc.y;
     }

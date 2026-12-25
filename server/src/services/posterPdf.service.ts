@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { hasBengali, pickPdfFont, registerBengaliFonts } from './pdfFonts.js';
 
 export type PosterTheme = 'royal-gold' | 'emerald-gold' | 'alert-red' | 'clean-mono';
 export type PosterPaperSize = 'A4' | 'A5';
@@ -130,8 +131,12 @@ const THEME_PALETTES: Record<
   },
 };
 
-function sanitizePdfText(raw: string | undefined): string {
+function sanitizePdfText(raw: string | undefined, bengaliMode: boolean): string {
   if (!raw) return '';
+  if (bengaliMode) {
+    // Noto Sans Bengali natively supports Bengali script, ₹, •, –, —, and Latin glyphs.
+    return raw.replace(/→/g, ' -> ');
+  }
   return raw
     .replace(/₹/g, 'Rs. ')
     .replace(/→/g, 'to')
@@ -205,10 +210,18 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
     margins: { top: outerPad, bottom: outerPad, left: outerPad, right: outerPad },
     autoFirstPage: true,
     info: {
-      Title: sanitizePdfText(payload.headline) || 'Notice Poster',
-      Author: sanitizePdfText(payload.shopName) || 'SREE RAM ASSAY AND HALLMARKING CENTRE',
+      Title: sanitizePdfText(payload.headline, false) || 'Notice Poster',
+      Author: sanitizePdfText(payload.shopName, false) || 'SREE RAM ASSAY AND HALLMARKING CENTRE',
     },
   });
+
+  const bengaliReady = registerBengaliFonts(doc);
+  const useFont = (
+    text: string | undefined,
+    variant: 'regular' | 'bold' | 'serif-bold' | 'serif-italic',
+  ) => pickPdfFont(text, bengaliReady, variant);
+  const clean = (text: string | undefined) =>
+    sanitizePdfText(text, bengaliReady && hasBengali(text));
 
   // Outer white sheet + warm inner canvas tint
   doc.rect(0, 0, pageW, pageH).fill('#FFFFFF');
@@ -288,10 +301,10 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
   }
 
   doc
-    .font('Times-Bold')
+    .font(useFont(payload.shopName, 'serif-bold'))
     .fontSize(Math.round(18 * scale))
     .fillColor(palette.headerText)
-    .text(sanitizePdfText(payload.shopName).toUpperCase(), contentX, curY, {
+    .text(clean(payload.shopName).toUpperCase(), contentX, curY, {
       width: contentW,
       align: 'center',
       lineGap: 2,
@@ -300,10 +313,10 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
   curY = doc.y + Math.round(4 * scale);
   if (payload.shopAddress.trim()) {
     doc
-      .font('Helvetica')
+      .font(useFont(payload.shopAddress, 'regular'))
       .fontSize(Math.round(8.5 * scale))
       .fillColor(palette.headerSubText)
-      .text(sanitizePdfText(payload.shopAddress), contentX, curY, {
+      .text(clean(payload.shopAddress), contentX, curY, {
         width: contentW,
         align: 'center',
         lineGap: 1.5,
@@ -324,8 +337,8 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
   let y = bodyTop + Math.round(28 * scale);
 
   // Category Pill Badge
-  const badgeText = sanitizePdfText(payload.badgeText || 'NOTICE').toUpperCase();
-  doc.font('Helvetica-Bold').fontSize(Math.round(10 * scale));
+  const badgeText = clean(payload.badgeText || 'NOTICE').toUpperCase();
+  doc.font(useFont(badgeText, 'bold')).fontSize(Math.round(10 * scale));
   const pillW = Math.min(contentW, doc.widthOfString(badgeText) + Math.round(42 * scale));
   const pillH = Math.round(26 * scale);
   const pillX = (pageW - pillW) / 2;
@@ -339,11 +352,11 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
   y += pillH + Math.round(20 * scale);
 
   // Hero Serif Headline (luxury print aesthetic)
-  const cleanHeadline = sanitizePdfText(payload.headline.trim() || 'Important Notice');
+  const cleanHeadline = clean(payload.headline.trim() || 'Important Notice');
   const headlineSize =
     cleanHeadline.length > 55 ? 21 : cleanHeadline.length > 35 ? 26 : 30;
   doc
-    .font('Times-Bold')
+    .font(useFont(cleanHeadline, 'serif-bold'))
     .fontSize(Math.round(headlineSize * scale))
     .fillColor(palette.borderOuter)
     .text(cleanHeadline, contentX, y, {
@@ -379,7 +392,7 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
 
   // Highlight Date / Effective Banner
   if (payload.highlightDate && payload.highlightDate.trim()) {
-    const dateText = sanitizePdfText(payload.highlightDate.trim());
+    const dateText = clean(payload.highlightDate.trim());
     const boxH = Math.round(44 * scale);
     doc
       .save()
@@ -388,7 +401,7 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
       .lineWidth(1.6 * scale)
       .restore();
     doc
-      .font('Helvetica-Bold')
+      .font(useFont(dateText, 'bold'))
       .fontSize(Math.round(13 * scale))
       .fillColor(palette.highlightText)
       .text(dateText, contentX + 12 * scale, y + Math.round(14 * scale), {
@@ -400,11 +413,12 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
 
   // Body Message
   if (payload.bodyText.trim()) {
+    const bodyClean = clean(payload.bodyText.trim());
     doc
-      .font('Helvetica')
+      .font(useFont(bodyClean, 'regular'))
       .fontSize(Math.round(12.5 * scale))
       .fillColor(palette.bodyText)
-      .text(sanitizePdfText(payload.bodyText.trim()), contentX, y, {
+      .text(bodyClean, contentX, y, {
         width: contentW,
         align: 'center',
         lineGap: 5 * scale,
@@ -420,14 +434,15 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
 
   if (validRows.length > 0 && y + Math.round(52 * scale) < maxContentY) {
     if (payload.tableHeading?.trim()) {
+      const headingClean = clean(payload.tableHeading.trim());
       doc
-        .font('Helvetica-Bold')
+        .font(useFont(headingClean, 'bold'))
         .fontSize(Math.round(10.5 * scale))
         .fillColor(palette.borderOuter)
-        .text(sanitizePdfText(payload.tableHeading.trim()).toUpperCase(), contentX, y, {
+        .text(hasBengali(headingClean) ? headingClean : headingClean.toUpperCase(), contentX, y, {
           width: contentW,
           align: 'center',
-          characterSpacing: 1.5,
+          ...(hasBengali(headingClean) ? {} : { characterSpacing: 1.5 }),
         });
       y = doc.y + Math.round(10 * scale);
     }
@@ -471,38 +486,41 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
         .restore();
 
       const textY = y + Math.round(10 * scale);
+      const rowLabel = clean(row.label);
+      const rowPrev = clean(row.previousValue || '-');
+      const rowNew = clean(row.newValue);
       if (hasPrevCol) {
         const col1W = contentW * 0.48;
         const col2W = contentW * 0.26;
         const col3W = contentW * 0.26;
         doc
-          .font('Helvetica-Bold')
+          .font(useFont(rowLabel, 'bold'))
           .fontSize(Math.round(11 * scale))
           .fillColor(palette.bodyText)
-          .text(sanitizePdfText(row.label), contentX + 14 * scale, textY, { width: col1W - 16 * scale, ellipsis: true });
+          .text(rowLabel, contentX + 14 * scale, textY, { width: col1W - 16 * scale, ellipsis: true });
         doc
-          .font('Helvetica')
+          .font(useFont(rowPrev, 'regular'))
           .fontSize(Math.round(11 * scale))
           .fillColor(palette.mutedText)
-          .text(sanitizePdfText(row.previousValue || '-'), contentX + col1W, textY, { width: col2W, align: 'center', strike: Boolean(row.previousValue?.trim()) });
+          .text(rowPrev, contentX + col1W, textY, { width: col2W, align: 'center', strike: Boolean(row.previousValue?.trim()) });
         doc
-          .font('Helvetica-Bold')
+          .font(useFont(rowNew, 'bold'))
           .fontSize(Math.round(11.5 * scale))
           .fillColor(palette.accent)
-          .text(sanitizePdfText(row.newValue), contentX + col1W + col2W, textY, { width: col3W - 14 * scale, align: 'right' });
+          .text(rowNew, contentX + col1W + col2W, textY, { width: col3W - 14 * scale, align: 'right' });
       } else {
         const col1W = contentW * 0.52;
         const col2W = contentW * 0.48;
         doc
-          .font('Helvetica-Bold')
+          .font(useFont(rowLabel, 'bold'))
           .fontSize(Math.round(11 * scale))
           .fillColor(palette.bodyText)
-          .text(sanitizePdfText(row.label), contentX + 14 * scale, textY, { width: col1W - 16 * scale, ellipsis: true });
+          .text(rowLabel, contentX + 14 * scale, textY, { width: col1W - 16 * scale, ellipsis: true });
         doc
-          .font('Helvetica-Bold')
+          .font(useFont(rowNew, 'bold'))
           .fontSize(Math.round(11 * scale))
           .fillColor(palette.accent)
-          .text(sanitizePdfText(row.newValue), contentX + col1W, textY, { width: col2W - 14 * scale, align: 'right' });
+          .text(rowNew, contentX + col1W, textY, { width: col2W - 14 * scale, align: 'right' });
       }
       y += rowH;
     });
@@ -520,10 +538,10 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
     .restore();
 
   const footerNote =
-    sanitizePdfText(payload.footerNote?.trim()) ||
+    clean(payload.footerNote?.trim()) ||
     'Thank you for your continued trust and cooperation.';
   doc
-    .font('Times-BoldItalic')
+    .font(useFont(footerNote, 'serif-italic'))
     .fontSize(Math.round(12 * scale))
     .fillColor(palette.borderOuter)
     .text(footerNote, contentX, footerTop + Math.round(16 * scale), {
@@ -531,12 +549,12 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
       align: 'center',
     });
 
-  let contactLine = sanitizePdfText(payload.shopAddress);
+  let contactLine = clean(payload.shopAddress);
   if (payload.shopPhone?.trim()) {
-    contactLine = `${contactLine ? `${contactLine}  |  ` : ''}Ph: ${sanitizePdfText(payload.shopPhone.trim())}`;
+    contactLine = `${contactLine ? `${contactLine}  |  ` : ''}Ph: ${clean(payload.shopPhone.trim())}`;
   }
   doc
-    .font('Helvetica')
+    .font(useFont(contactLine, 'regular'))
     .fontSize(Math.round(8.5 * scale))
     .fillColor(palette.mutedText)
     .text(contactLine, contentX, doc.y + Math.round(8 * scale), {
@@ -546,13 +564,13 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
     });
 
   doc
-    .font('Helvetica-Bold')
+    .font(useFont(payload.shopName, 'bold'))
     .fontSize(Math.round(9.5 * scale))
     .fillColor(palette.borderOuter)
-    .text(sanitizePdfText(payload.shopName).toUpperCase(), contentX, pageH - innerPad - Math.round(19 * scale), {
+    .text(clean(payload.shopName).toUpperCase(), contentX, pageH - innerPad - Math.round(19 * scale), {
       width: contentW,
       align: 'center',
-      characterSpacing: 1,
+      ...(hasBengali(payload.shopName) ? {} : { characterSpacing: 1 }),
     });
 
   return collectPdfBuffer(doc);

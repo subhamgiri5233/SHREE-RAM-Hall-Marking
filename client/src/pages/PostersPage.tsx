@@ -180,7 +180,7 @@ export function PostersPage() {
         : '@page { size: A4 portrait; margin: 0mm; } html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; } .printable-poster { width: 210mm !important; min-height: 296mm !important; max-width: none !important; box-shadow: none !important; margin: 0 auto !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }',
   });
 
-  const applyTemplate = (kind: 'price' | 'closed' | 'offer' | 'custom') => {
+  const applyTemplate = (kind: 'price' | 'closed' | 'offer' | 'bengali' | 'custom') => {
     if (kind === 'price') {
       setTheme('royal-gold');
       setBadgeText('RATE REVISION NOTICE');
@@ -233,6 +233,21 @@ export function PostersPage() {
         makeRow('Support', '', 'Walk-in & Bulk Orders'),
       ]);
       setFooterNote('Visit us today for accurate, certified, and transparent service.');
+    } else if (kind === 'bengali') {
+      setTheme('royal-gold');
+      setBadgeText('জরুরি বিজ্ঞপ্তি');
+      setHeadline('দোকান বন্ধ ও নতুন রেট সংক্রান্ত বিজ্ঞপ্তি');
+      setHighlightDate('কার্যকর তারিখ: ১লা জানুয়ারি ২০২৭');
+      setBodyText(
+        'সম্মানীয় ক্রেতাবৃন্দ,\nআপনাদের জানানো যাচ্ছে যে বিশেষ কারণে আগামী ২৬শে জানুয়ারি আমাদের সেন্টার বন্ধ থাকবে এবং পরের দিন থেকে পুনরায় স্বাভাবিক পরিষেবা চালু হবে। আপনাদের সহযোগিতার জন্য আন্তরিক ধন্যবাদ।',
+      );
+      setTableHeading('নতুন রেট তালিকা');
+      setRows([
+        makeRow('হলমার্কিং (HM)', '₹100.00', '₹120.00'),
+        makeRow('হলমার্ক কার্ড (CARD)', '₹80.00', '₹90.00'),
+        makeRow('HUID রেজিস্ট্রেশন', '₹88.50', '₹100.00'),
+      ]);
+      setFooterNote('আপনাদের বিশ্বাস ও সহযোগিতার জন্য ধন্যবাদ।');
     } else {
       setTheme('royal-gold');
       setBadgeText('NOTICE');
@@ -339,11 +354,12 @@ export function PostersPage() {
       />
 
       {/* Quick Template Presets */}
-      <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 sm:overflow-visible">
+      <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-5 sm:overflow-visible">
         {[
           { key: 'price', label: 'Rate Increase', desc: 'Old → New price list', icon: TrendingUp },
           { key: 'closed', label: 'Shop Closed', desc: 'Holiday / date notice', icon: AlertTriangle },
           { key: 'offer', label: 'Announcement', desc: 'Emerald & gold theme', icon: Sparkles },
+          { key: 'bengali', label: 'বাংলা বিজ্ঞপ্তি', desc: 'Bengali font poster', icon: Megaphone },
           { key: 'custom', label: 'Blank Notice', desc: 'Write anything custom', icon: Megaphone },
         ].map((tpl) => {
           const Icon = tpl.icon;
@@ -351,7 +367,7 @@ export function PostersPage() {
             <button
               key={tpl.key}
               type="button"
-              onClick={() => applyTemplate(tpl.key as 'price' | 'closed' | 'offer' | 'custom')}
+              onClick={() => applyTemplate(tpl.key as 'price' | 'closed' | 'offer' | 'bengali' | 'custom')}
               className="flex min-w-[155px] shrink-0 items-center gap-3 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-left transition hover:border-[#C6A75E] dark:border-slate-800 dark:bg-[#0D131F] dark:hover:border-[#F5D76E]/60 sm:min-w-0"
             >
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#C6A75E]/15 text-[#9A7B32] dark:text-[#F5D76E]">
