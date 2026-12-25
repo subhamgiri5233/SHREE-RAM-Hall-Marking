@@ -10,6 +10,7 @@ import {
   FilePlus2,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
   Moon,
   MoreHorizontal,
@@ -58,6 +59,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/customers', label: 'Customers', icon: Users, permission: PERMISSIONS.CUSTOMERS_VIEW },
       { to: '/items', label: 'Items & Pricing', icon: Wrench, permission: PERMISSIONS.SERVICES_VIEW },
+      { to: '/posters', label: 'Posters & Notices', icon: Megaphone },
     ],
   },
   {

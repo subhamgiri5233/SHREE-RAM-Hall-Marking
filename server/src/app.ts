@@ -28,6 +28,7 @@ import { paymentsRouter } from './modules/payments/payments.routes.js';
 import { duesRouter } from './modules/dues/dues.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { reportsRouter } from './modules/reports/reports.routes.js';
+import { postersRouter } from './modules/posters/posters.routes.js';
 
 export function createApp() {
   const app = express();
@@ -134,6 +135,7 @@ export function createApp() {
   v1.use('/dues', duesRouter);
   v1.use('/dashboard', dashboardRouter);
   v1.use('/reports', reportsRouter);
+  v1.use('/posters', postersRouter);
 
   app.use(env.API_PREFIX, v1);
 

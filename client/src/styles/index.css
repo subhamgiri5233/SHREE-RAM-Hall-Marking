@@ -119,6 +119,16 @@
     page-break-inside: avoid;
   }
 
+  .printable-poster {
+    display: flex !important;
+    box-sizing: border-box !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    margin: 0 auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   .printable-receipt[data-paper='58mm'] {
     width: 54mm !important;
     font-size: 9px !important;

@@ -14,6 +14,7 @@ import { CustomersPage } from '@/pages/CustomersPage';
 import { PaymentsPage } from '@/pages/PaymentsPage';
 import { DuesPage } from '@/pages/DuesPage';
 import { ReportsPage } from '@/pages/ReportsPage';
+import { PostersPage } from '@/pages/PostersPage';
 import { EmployeesPage } from '@/pages/EmployeesPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { ProfileSecurityPage } from '@/pages/ProfileSecurityPage';
@@ -72,6 +73,7 @@ export function App() {
                   <Route path="payments" element={<PaymentsPage />} />
                   <Route path="dues" element={<DuesPage />} />
                   <Route path="reports" element={<ReportsPage />} />
+                  <Route path="posters" element={<PostersPage />} />
                   <Route path="employees" element={<EmployeesPage />} />
                   <Route path="settings" element={<SettingsPage />} />
                   <Route path="profile" element={<ProfileSecurityPage />} />
