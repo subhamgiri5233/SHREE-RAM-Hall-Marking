@@ -15,7 +15,6 @@ import {
   Moon,
   MoreHorizontal,
   Receipt,
-  Search,
   Settings,
   Sun,
   Plus,
@@ -96,15 +95,6 @@ export function AppLayout() {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [globalQuery, setGlobalQuery] = useState('');
-
-  const handleGlobalSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = globalQuery.trim();
-    if (!q) return;
-    navigate(`/receipts?search=${encodeURIComponent(q)}`);
-    setGlobalQuery('');
-  };
 
   const breadcrumbs = location.pathname
     .split('/')
@@ -279,26 +269,6 @@ export function AppLayout() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-            <form onSubmit={handleGlobalSearch} className="relative hidden md:block">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={globalQuery}
-                onChange={(e) => setGlobalQuery(e.target.value)}
-                placeholder="Search receipts, customers..."
-                className="h-8 w-56 rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#C6A75E] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 lg:w-64"
-              />
-            </form>
-
-            {can(PERMISSIONS.RECEIPTS_CREATE) && (
-              <Link
-                to="/receipts/new"
-                className="hidden items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E293B] dark:bg-[#C6A75E] dark:text-[#0F172A] sm:inline-flex"
-              >
-                <FilePlus2 className="h-3.5 w-3.5" /> New Bill
-              </Link>
-            )}
-
             <button
               type="button"
               onClick={toggleTheme}
