@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Edit3, History, Layers, Plus, Power, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -11,6 +11,7 @@ import {
   type ServiceDTO,
 } from '@shree-ram/shared';
 import { useAuth } from '@/app/AuthContext';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { api } from '@/lib/api';
 import { getApiErrorMessage, paiseToRupeesInput, rupeesInputToPaise } from '@/lib/utils';
 import {
@@ -41,6 +42,7 @@ export function ServicesPage() {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ServiceDTO | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -48,9 +50,10 @@ export function ServicesPage() {
   const [historySvc, setHistorySvc] = useState<ServiceDTO | null>(null);
 
   const { data: services = [], isLoading } = useQuery({
-    queryKey: ['services', search],
+    queryKey: ['services', debouncedSearch],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const qs = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
+      const qs = debouncedSearch.trim() ? `?search=${encodeURIComponent(debouncedSearch.trim())}` : '';
       return (await api.get(`/services${qs}`)).data.data as ServiceDTO[];
     },
   });

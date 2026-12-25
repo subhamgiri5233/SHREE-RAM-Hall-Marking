@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   Bar,
   BarChart,
@@ -88,6 +88,7 @@ export function ReportsPage() {
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ['report', tab, qs],
+    placeholderData: keepPreviousData,
     queryFn: async () => (await api.get(`/reports/${tab}?${qs}`)).data.data,
   });
 

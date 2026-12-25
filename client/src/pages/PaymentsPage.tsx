@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CreditCard, Download, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -9,6 +9,7 @@ import {
   type PaymentDTO,
 } from '@shree-ram/shared';
 import { useAuth } from '@/app/AuthContext';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { api } from '@/lib/api';
 import {
   createIdempotencyKey,
@@ -33,18 +34,20 @@ export function PaymentsPage() {
   const { can, isOwner } = useAuth();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [method, setMethod] = useState('');
   const [refundTarget, setRefundTarget] = useState<{ payment: PaymentDTO; mode: 'refund' | 'reverse' } | null>(null);
   const [reason, setReason] = useState('');
 
   const qs = new URLSearchParams({
     limit: '50',
-    ...(search ? { search } : {}),
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
     ...(method ? { paymentMethod: method } : {}),
   }).toString();
 
   const { data, isLoading } = useQuery({
     queryKey: ['payments', qs],
+    placeholderData: keepPreviousData,
     queryFn: async () => (await api.get(`/payments?${qs}`)).data,
   });
   const payments = (data?.data ?? []) as Array<PaymentDTO & { refundedAmountInPaise: number }>;

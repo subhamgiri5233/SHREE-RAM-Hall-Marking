@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
@@ -6,29 +7,63 @@ import { ThemeProvider } from '@/app/ThemeContext';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { AppLayout } from '@/layouts/AppLayout';
 import { LoginPage } from '@/pages/LoginPage';
-import { DashboardPage } from '@/pages/DashboardPage';
-import { CreateReceiptPage } from '@/pages/CreateReceiptPage';
-import { ReceiptsPage } from '@/pages/ReceiptsPage';
-import { ServicesPage } from '@/pages/ServicesPage';
-import { CustomersPage } from '@/pages/CustomersPage';
-import { PaymentsPage } from '@/pages/PaymentsPage';
-import { DuesPage } from '@/pages/DuesPage';
-import { ReportsPage } from '@/pages/ReportsPage';
-import { PostersPage } from '@/pages/PostersPage';
-import { EmployeesPage } from '@/pages/EmployeesPage';
-import { SettingsPage } from '@/pages/SettingsPage';
-import { ProfileSecurityPage } from '@/pages/ProfileSecurityPage';
+
+// Lazy-load authenticated route chunks so /login loads instantaneously without downloading charts/PDF editors.
+const DashboardPage = lazy(() =>
+  import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
+const CreateReceiptPage = lazy(() =>
+  import('@/pages/CreateReceiptPage').then((m) => ({ default: m.CreateReceiptPage })),
+);
+const ReceiptsPage = lazy(() =>
+  import('@/pages/ReceiptsPage').then((m) => ({ default: m.ReceiptsPage })),
+);
+const ServicesPage = lazy(() =>
+  import('@/pages/ServicesPage').then((m) => ({ default: m.ServicesPage })),
+);
+const CustomersPage = lazy(() =>
+  import('@/pages/CustomersPage').then((m) => ({ default: m.CustomersPage })),
+);
+const PaymentsPage = lazy(() =>
+  import('@/pages/PaymentsPage').then((m) => ({ default: m.PaymentsPage })),
+);
+const DuesPage = lazy(() =>
+  import('@/pages/DuesPage').then((m) => ({ default: m.DuesPage })),
+);
+const ReportsPage = lazy(() =>
+  import('@/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })),
+);
+const PostersPage = lazy(() =>
+  import('@/pages/PostersPage').then((m) => ({ default: m.PostersPage })),
+);
+const EmployeesPage = lazy(() =>
+  import('@/pages/EmployeesPage').then((m) => ({ default: m.EmployeesPage })),
+);
+const SettingsPage = lazy(() =>
+  import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+const ProfileSecurityPage = lazy(() =>
+  import('@/pages/ProfileSecurityPage').then((m) => ({ default: m.ProfileSecurityPage })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 60_000,
-      gcTime: 5 * 60_000,
+      gcTime: 10 * 60_000,
       retry: 1,
       refetchOnWindowFocus: false,
     },
   },
 });
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center">
+      <div className="h-7 w-7 animate-spin rounded-full border-2 border-slate-300 border-t-[#C6A75E] dark:border-slate-700 dark:border-t-[#F5D76E]" />
+    </div>
+  );
+}
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading, isSlowBoot } = useAuth();
@@ -45,6 +80,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
             alt="SREE RAM"
             width={88}
             height={88}
+            decoding="async"
             className="h-[88px] w-[88px] rounded-[20px] shadow-2xl shadow-black/60"
           />
           <div>
@@ -77,34 +113,36 @@ export function App() {
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
             <BrowserRouter>
-              <Routes>
-                <Route path="/login" element={<LoginPage />} />
-                <Route
-                  path="/"
-                  element={
-                    <ProtectedRoute>
-                      <AppLayout />
-                    </ProtectedRoute>
-                  }
-                >
-                  <Route index element={<DashboardPage />} />
-                  <Route path="receipts/new" element={<CreateReceiptPage />} />
-                  <Route path="receipts" element={<ReceiptsPage />} />
-                  <Route path="customers" element={<CustomersPage />} />
-                  <Route path="ledger" element={<CustomersPage ledgerMode />} />
-                  <Route path="items" element={<ServicesPage />} />
-                  <Route path="categories" element={<ServicesPage />} />
-                  <Route path="services" element={<ServicesPage />} />
-                  <Route path="payments" element={<PaymentsPage />} />
-                  <Route path="dues" element={<DuesPage />} />
-                  <Route path="reports" element={<ReportsPage />} />
-                  <Route path="posters" element={<PostersPage />} />
-                  <Route path="employees" element={<EmployeesPage />} />
-                  <Route path="settings" element={<SettingsPage />} />
-                  <Route path="profile" element={<ProfileSecurityPage />} />
-                </Route>
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route
+                    path="/"
+                    element={
+                      <ProtectedRoute>
+                        <AppLayout />
+                      </ProtectedRoute>
+                    }
+                  >
+                    <Route index element={<DashboardPage />} />
+                    <Route path="receipts/new" element={<CreateReceiptPage />} />
+                    <Route path="receipts" element={<ReceiptsPage />} />
+                    <Route path="customers" element={<CustomersPage />} />
+                    <Route path="ledger" element={<CustomersPage ledgerMode />} />
+                    <Route path="items" element={<ServicesPage />} />
+                    <Route path="categories" element={<ServicesPage />} />
+                    <Route path="services" element={<ServicesPage />} />
+                    <Route path="payments" element={<PaymentsPage />} />
+                    <Route path="dues" element={<DuesPage />} />
+                    <Route path="reports" element={<ReportsPage />} />
+                    <Route path="posters" element={<PostersPage />} />
+                    <Route path="employees" element={<EmployeesPage />} />
+                    <Route path="settings" element={<SettingsPage />} />
+                    <Route path="profile" element={<ProfileSecurityPage />} />
+                  </Route>
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
             </BrowserRouter>
             <Toaster position="top-right" richColors closeButton />
           </AuthProvider>

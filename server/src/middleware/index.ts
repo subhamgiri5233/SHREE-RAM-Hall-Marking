@@ -139,6 +139,20 @@ export interface AccessTokenPayload {
   typ: 'access';
 }
 
+// Short-lived auth user cache avoids hammering MongoDB Atlas on parallel dashboard/billing calls.
+// Invalidated immediately whenever a user's permissions, status, password, or account changes.
+interface CachedAuthUser {
+  user: AuthUserContext;
+  isActive: boolean;
+  expiresAt: number;
+}
+const AUTH_USER_CACHE_TTL_MS = 15_000;
+const authUserCache = new Map<string, CachedAuthUser>();
+
+export function invalidateUserCache(userId: string): void {
+  authUserCache.delete(String(userId));
+}
+
 export async function authenticate(req: Request, _res: Response, next: NextFunction): Promise<void> {
   try {
     const authHeader = req.headers.authorization;
@@ -158,15 +172,27 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       throw new UnauthorizedError('Invalid token type.');
     }
 
+    const cacheKey = String(decoded.sub);
+    const cached = authUserCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      if (!cached.isActive) {
+        throw new UnauthorizedError('Account is inactive or no longer exists.');
+      }
+      req.user = cached.user;
+      next();
+      return;
+    }
+
     const user = await UserModel.findById(decoded.sub)
       .select('name username email role permissions isActive mustChangePassword')
       .lean();
 
     if (!user || !user.isActive) {
+      authUserCache.delete(cacheKey);
       throw new UnauthorizedError('Account is inactive or no longer exists.');
     }
 
-    req.user = {
+    const context: AuthUserContext = {
       id: String(user._id),
       name: user.name,
       username: user.username,
@@ -175,6 +201,12 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       permissions: user.permissions as Permission[],
       mustChangePassword: user.mustChangePassword,
     };
+    authUserCache.set(cacheKey, {
+      user: context,
+      isActive: true,
+      expiresAt: Date.now() + AUTH_USER_CACHE_TTL_MS,
+    });
+    req.user = context;
     next();
   } catch (err) {
     if (err instanceof AppError) return next(err);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   Bar,
   BarChart,
@@ -99,41 +99,23 @@ export function DashboardPage() {
   if (paymentMethod) queryParams.set('paymentMethod', paymentMethod);
   const qs = queryParams.toString();
 
-  const { data: categories } = useQuery({
-    queryKey: ['categories-active'],
-    queryFn: async () => (await api.get('/categories?status=active')).data.data as any[],
-  });
-
-  const { data: summary, isLoading: loadingSummary } = useQuery({
-    queryKey: ['dashboard-summary', qs],
-    queryFn: async () => (await api.get(`/dashboard/summary?${qs}`)).data.data,
-  });
-
-  const { data: salesTrend } = useQuery({
-    queryKey: ['dashboard-sales-trend', qs, granularity],
+  // Single batched request replaces 7 separate round-trips (eliminates HTTP/1.1 connection queueing).
+  const { data: overview, isLoading: loadingSummary } = useQuery({
+    queryKey: ['dashboard-overview', qs, granularity],
+    placeholderData: keepPreviousData,
     queryFn: async () =>
-      (await api.get(`/dashboard/sales-trend?${qs}&granularity=${granularity}`)).data.data as any[],
+      (await api.get(`/dashboard/overview?${qs}&granularity=${granularity}`)).data.data,
   });
 
-  const { data: catSales } = useQuery({
-    queryKey: ['dashboard-category-sales', qs],
-    queryFn: async () => (await api.get(`/dashboard/category-sales?${qs}`)).data.data,
-  });
-
-  const { data: payOverview } = useQuery({
-    queryKey: ['dashboard-payment-overview', qs],
-    queryFn: async () => (await api.get(`/dashboard/payment-overview?${qs}`)).data.data,
-  });
-
-  const { data: outstandingData } = useQuery({
-    queryKey: ['dashboard-outstanding'],
-    queryFn: async () => (await api.get('/dashboard/outstanding-dues')).data.data,
-  });
-
-  const { data: recent } = useQuery({
-    queryKey: ['dashboard-recent'],
-    queryFn: async () => (await api.get('/dashboard/recent-receipts')).data.data,
-  });
+  const categories = (overview?.activeCategories ?? []) as Array<{ id: string; name: string; code: string }>;
+  const summary = overview?.summary;
+  const salesTrend = (overview?.salesTrend ?? []) as any[];
+  const catSales = overview ? { categories: overview.categories ?? [] } : undefined;
+  const payOverview = overview ? { methods: overview.methods ?? [] } : undefined;
+  const outstandingData = overview
+    ? { topOutstandingCustomers: overview.topOutstandingCustomers ?? [] }
+    : undefined;
+  const recent = overview ? { recentReceipts: overview.recentReceipts ?? [] } : undefined;
 
   const totalSalesPaise = summary?.totalSalesInPaise ?? 0;
   const totalReceivedPaise = summary?.totalReceivedInPaise ?? 0;

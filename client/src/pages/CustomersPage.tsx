@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Download, Edit3, Plus, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -9,6 +9,7 @@ import {
   type CustomerDTO,
 } from '@shree-ram/shared';
 import { useAuth } from '@/app/AuthContext';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { api } from '@/lib/api';
 import {
   createIdempotencyKey,
@@ -43,6 +44,7 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CustomerDTO | null>(null);
   const [form, setForm] = useState(EMPTY_CUST);
@@ -54,9 +56,10 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
   const canDeleteHistory = isOwner || can(PERMISSIONS.RECEIPTS_VOID);
 
   const { data: customers = [], isLoading } = useQuery({
-    queryKey: ['customers', search],
+    queryKey: ['customers', debouncedSearch],
+    placeholderData: keepPreviousData,
     queryFn: async () =>
-      (await api.get(`/customers?limit=100&search=${encodeURIComponent(search)}`)).data
+      (await api.get(`/customers?limit=100&search=${encodeURIComponent(debouncedSearch)}`)).data
         .data as CustomerDTO[],
   });
 

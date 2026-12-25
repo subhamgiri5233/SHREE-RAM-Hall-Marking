@@ -1,6 +1,7 @@
 import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import pinoHttpModule from 'pino-http';
@@ -81,6 +82,7 @@ export function createApp() {
   );
 
   app.use(cookieParser());
+  app.use(compression());
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: false, limit: '1mb' }));
   app.use(noSqlSanitizeMiddleware);

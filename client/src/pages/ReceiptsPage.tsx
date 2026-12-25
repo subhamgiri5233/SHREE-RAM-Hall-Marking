@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReactToPrint } from 'react-to-print';
 import {
   CheckCircle2,
@@ -21,6 +21,7 @@ import {
   type ReceiptDTO,
 } from '@shree-ram/shared';
 import { useAuth } from '@/app/AuthContext';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { api } from '@/lib/api';
 import {
   createIdempotencyKey,
@@ -51,6 +52,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const printRef = useRef<HTMLDivElement>(null);
 
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [paymentStatus, setPaymentStatus] = useState(searchParams.get('paymentStatus') ?? '');
   const [receiptStatus, setReceiptStatus] = useState(
     draftsOnly ? 'DRAFT' : searchParams.get('receiptStatus') ?? '',
@@ -72,13 +74,14 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const qs = new URLSearchParams({
     page: String(page),
     limit: '20',
-    ...(search.trim() ? { search: search.trim() } : {}),
+    ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
     ...(paymentStatus ? { paymentStatus } : {}),
     ...(draftsOnly ? { receiptStatus: 'DRAFT' } : receiptStatus ? { receiptStatus } : {}),
   }).toString();
 
   const { data, isLoading } = useQuery({
     queryKey: ['receipts', qs],
+    placeholderData: keepPreviousData,
     queryFn: async () => (await api.get(`/receipts?${qs}`)).data,
   });
 

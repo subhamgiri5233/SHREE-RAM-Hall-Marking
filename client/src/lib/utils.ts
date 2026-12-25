@@ -11,6 +11,7 @@ const BUSINESS_QUERY_KEYS = [
   'dues-summary',
   'dues-aging',
   'dues-list',
+  'dashboard-overview',
   'dashboard-summary',
   'dashboard-sales-trend',
   'dashboard-category-sales',

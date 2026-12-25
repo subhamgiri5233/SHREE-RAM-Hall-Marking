@@ -28,6 +28,7 @@ import {
 import {
   asyncHandler,
   authenticate,
+  invalidateUserCache,
   requirePermission,
   validateBody,
 } from '../../middleware/index.js';
@@ -115,6 +116,7 @@ router.patch(
       user.mustChangePassword = req.body.mustChangePassword;
     }
     await user.save();
+    invalidateUserCache(String(user._id));
 
     await recordAudit({
       userId: req.user!.id,
@@ -143,6 +145,7 @@ router.patch(
     const previous = user.permissions;
     user.permissions = req.body.permissions as Permission[];
     await user.save();
+    invalidateUserCache(String(user._id));
 
     await recordAudit({
       userId: req.user!.id,
@@ -179,6 +182,7 @@ router.patch(
 
     user.isActive = req.body.isActive;
     await user.save();
+    invalidateUserCache(String(user._id));
     if (!req.body.isActive) {
       await revokeAllUserSessions(String(user._id), 'ACCOUNT_DEACTIVATED');
     }
@@ -209,6 +213,7 @@ router.post(
     user.failedLoginAttempts = 0;
     user.lockedUntil = null;
     await user.save();
+    invalidateUserCache(String(user._id));
     await revokeAllUserSessions(String(user._id), 'ADMIN_PASSWORD_RESET');
 
     await recordAudit({
@@ -291,6 +296,7 @@ router.delete(
       await RefreshSessionModel.deleteMany({ userId }, { session });
       await PasswordResetTokenModel.deleteMany({ userId }, { session });
       await UserModel.deleteOne({ _id: userId }, { session });
+      invalidateUserCache(String(userId));
 
       await recordAudit({
         userId: req.user!.id,

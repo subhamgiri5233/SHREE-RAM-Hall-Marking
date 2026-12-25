@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, IndianRupee, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatINR, PERMISSIONS } from '@shree-ram/shared';
 import { useAuth } from '@/app/AuthContext';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { api } from '@/lib/api';
 import {
   createIdempotencyKey,
@@ -28,6 +29,7 @@ export function DuesPage() {
   const { settings, can } = useAuth();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [payRow, setPayRow] = useState<any | null>(null);
   const [amount, setAmount] = useState('');
@@ -45,11 +47,12 @@ export function DuesPage() {
   });
 
   const { data: duesRes } = useQuery({
-    queryKey: ['dues-list', search, overdueOnly],
+    queryKey: ['dues-list', debouncedSearch, overdueOnly],
+    placeholderData: keepPreviousData,
     queryFn: async () =>
       (
         await api.get(
-          `/dues?limit=100&overdueOnly=${overdueOnly}&search=${encodeURIComponent(search)}`,
+          `/dues?limit=100&overdueOnly=${overdueOnly}&search=${encodeURIComponent(debouncedSearch)}`,
         )
       ).data,
   });
