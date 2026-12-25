@@ -12,7 +12,14 @@ import {
   USER_ROLES,
   type Permission,
 } from '@shree-ram/shared';
-import { PaymentModel, ReceiptModel, UserModel } from '../../database/models/index.js';
+import {
+  PasswordResetTokenModel,
+  PaymentModel,
+  ReceiptModel,
+  RefreshSessionModel,
+  UserModel,
+} from '../../database/models/index.js';
+import { withTransaction } from '../../database/connection.js';
 import {
   BadRequestError,
   ConflictError,
@@ -253,6 +260,53 @@ router.get(
     res.json({
       success: true,
       data: { receipts, payments },
+      requestId: req.requestId,
+    });
+  }),
+);
+
+router.delete(
+  '/:id',
+  asyncHandler(async (req, res) => {
+    const userId = toObjectId(String(req.params.id), 'user id');
+    if (String(userId) === req.user!.id) {
+      throw new BadRequestError('You cannot delete your own currently logged-in account.');
+    }
+
+    const user = await UserModel.findById(userId).lean();
+    if (!user) throw new NotFoundError('User not found.');
+
+    if (user.role === USER_ROLES.OWNER) {
+      const otherActiveOwners = await UserModel.countDocuments({
+        role: USER_ROLES.OWNER,
+        isActive: true,
+        _id: { $ne: userId },
+      });
+      if (otherActiveOwners === 0) {
+        throw new BadRequestError('Cannot delete the last active Owner account.');
+      }
+    }
+
+    await withTransaction(async (session) => {
+      await RefreshSessionModel.deleteMany({ userId }, { session });
+      await PasswordResetTokenModel.deleteMany({ userId }, { session });
+      await UserModel.deleteOne({ _id: userId }, { session });
+
+      await recordAudit({
+        userId: req.user!.id,
+        userSnapshot: req.user!.username,
+        action: 'USER_DELETED',
+        entityType: 'User',
+        entityId: String(userId),
+        changes: { username: user.username, name: user.name, role: user.role },
+        requestId: req.requestId,
+        session,
+      });
+    });
+
+    res.json({
+      success: true,
+      data: { deleted: true, id: String(userId) },
       requestId: req.requestId,
     });
   }),

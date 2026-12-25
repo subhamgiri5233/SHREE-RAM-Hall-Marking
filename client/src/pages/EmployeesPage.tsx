@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, LogOut, Plus, Power, Shield } from 'lucide-react';
+import { KeyRound, LogOut, Plus, Power, Shield, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   DEFAULT_EMPLOYEE_PERMISSIONS,
@@ -9,6 +9,7 @@ import {
   type Permission,
   type UserDTO,
 } from '@shree-ram/shared';
+import { useAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/utils';
 import {
@@ -22,12 +23,15 @@ import {
 } from '@/components/ui';
 
 export function EmployeesPage() {
+  const { user: currentUser } = useAuth();
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [permTarget, setPermTarget] = useState<UserDTO | null>(null);
   const [selectedPerms, setSelectedPerms] = useState<Permission[]>([]);
   const [resetTarget, setResetTarget] = useState<UserDTO | null>(null);
   const [newPassword, setNewPassword] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<UserDTO | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [form, setForm] = useState({
     name: '',
@@ -189,10 +193,20 @@ export function EmployeesPage() {
                           type="button"
                           title={u.isActive ? 'Disable' : 'Enable'}
                           onClick={() => void toggleStatus(u)}
-                          className="rounded p-1.5 text-red-500 hover:bg-red-50"
+                          className="rounded p-1.5 text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/30"
                         >
                           <Power className="h-3.5 w-3.5" />
                         </button>
+                        {u.id !== currentUser?.id && (
+                          <button
+                            type="button"
+                            title="Delete Account"
+                            onClick={() => setDeleteTarget(u)}
+                            className="rounded p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -283,6 +297,56 @@ export function EmployeesPage() {
             <Button type="submit" variant="danger">Reset &amp; Revoke Sessions</Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+        title={`Delete Account — ${deleteTarget?.name || ''}`}
+        description="This permanently removes the login account and revokes all its active sessions. Historical receipt snapshots stay preserved."
+        maxWidth="max-w-md"
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
+            <div className="rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-900">
+              <div><strong>Name:</strong> {deleteTarget.name}</div>
+              <div><strong>Username:</strong> <span className="font-mono">{deleteTarget.username}</span></div>
+              <div><strong>Role:</strong> {deleteTarget.role}</div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                isLoading={deleting}
+                onClick={async () => {
+                  setDeleting(true);
+                  try {
+                    await api.delete(`/users/${deleteTarget.id}`);
+                    toast.success(`Deleted account "${deleteTarget.name}".`);
+                    setDeleteTarget(null);
+                    queryClient.invalidateQueries({ queryKey: ['users'] });
+                  } catch (err) {
+                    toast.error(getApiErrorMessage(err));
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+              >
+                Delete Permanently
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );
