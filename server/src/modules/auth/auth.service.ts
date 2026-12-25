@@ -315,25 +315,59 @@ export async function revokeAllUserSessions(userId: string, reason = 'LOGOUT_ALL
   );
 }
 
-export async function listActiveSessions(userId: string, currentRawRefresh?: string) {
+export async function listActiveSessions(
+  userId: string,
+  currentRawRefresh?: string,
+  isOwner = false,
+) {
   const currentHash = currentRawRefresh ? sha256(currentRawRefresh) : null;
-  const sessions = await RefreshSessionModel.find({
-    userId,
-    revokedAt: null,
-    expiresAt: { $gt: new Date() },
-  })
-    .sort({ lastUsedAt: -1 })
+  const now = new Date();
+  const filter: Record<string, unknown> = {
+    revokedReason: { $ne: 'ROTATED' },
+  };
+  if (!isOwner) {
+    filter.userId = userId;
+  }
+
+  const sessions = await RefreshSessionModel.find(filter)
+    .populate('userId', 'name username role')
+    .sort({ createdAt: -1 })
+    .limit(40)
     .lean();
 
-  return sessions.map((s) => ({
-    id: String(s._id),
-    userAgent: s.userAgent,
-    ipAddress: s.ipAddress,
-    lastUsedAt: s.lastUsedAt.toISOString(),
-    createdAt: s.createdAt.toISOString(),
-    expiresAt: s.expiresAt.toISOString(),
-    isCurrent: currentHash === s.tokenHash,
-  }));
+  const items = sessions.map((s: any) => {
+    const isActive = !s.revokedAt && new Date(s.expiresAt).getTime() > now.getTime();
+    const status: 'ACTIVE' | 'LOGGED_OUT' | 'EXPIRED' = isActive
+      ? 'ACTIVE'
+      : s.revokedAt
+        ? 'LOGGED_OUT'
+        : 'EXPIRED';
+
+    return {
+      id: String(s._id),
+      userId: String(s.userId?._id ?? s.userId),
+      userName: s.userId?.name || s.userId?.username || 'Unknown',
+      userRole: s.userId?.role || 'EMPLOYEE',
+      userAgent: s.userAgent,
+      status,
+      isActive,
+      loginAt: new Date(s.createdAt).toISOString(),
+      logoutAt: s.revokedAt ? new Date(s.revokedAt).toISOString() : null,
+      lastUsedAt: new Date(s.lastUsedAt).toISOString(),
+      createdAt: new Date(s.createdAt).toISOString(),
+      expiresAt: new Date(s.expiresAt).toISOString(),
+      isCurrent: currentHash === s.tokenHash,
+    };
+  });
+
+  // Sort: current session first, then active sessions, then recent logouts
+  items.sort((a, b) => {
+    if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+    if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
+    return new Date(b.lastUsedAt).getTime() - new Date(a.lastUsedAt).getTime();
+  });
+
+  return items;
 }
 
 export async function revokeSpecificSession(userId: string, sessionId: string, isOwner: boolean) {

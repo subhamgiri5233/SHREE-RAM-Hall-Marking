@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, LogOut, Monitor, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatDisplayDateTime } from '@shree-ram/shared';
 import { useAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/utils';
@@ -218,8 +219,17 @@ export function ProfileSecurityPage({ securityTab = false }: { securityTab?: boo
       </div>
 
       <Card className="p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-semibold">Active Sessions</h3>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold">
+              {isOwner ? 'Member Login Sessions' : 'My Login Sessions'}
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              {isOwner
+                ? 'Active & logged-out devices across all members.'
+                : 'Your active and recent login devices.'}
+            </p>
+          </div>
           <Button
             size="sm"
             variant="danger"
@@ -232,42 +242,74 @@ export function ProfileSecurityPage({ securityTab = false }: { securityTab?: boo
             <LogOut className="h-3.5 w-3.5" /> Logout All Devices
           </Button>
         </div>
+
         <div className="space-y-2 text-xs">
-          {sessions.map((s) => {
-            const dev = parseDeviceLabel(s.userAgent);
-            const DeviceIcon = dev.isMobile ? Smartphone : Monitor;
-            return (
-              <div
-                key={s.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-[#C6A75E]">
-                    <DeviceIcon className="h-4 w-4" />
+          {sessions.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-slate-400 dark:border-slate-700">
+              No login sessions found.
+            </div>
+          ) : (
+            sessions.map((s) => {
+              const dev = parseDeviceLabel(s.userAgent);
+              const DeviceIcon = dev.isMobile ? Smartphone : Monitor;
+              const isActive = s.status === 'ACTIVE' || s.isActive;
+              return (
+                <div
+                  key={s.id}
+                  className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-[#C6A75E]">
+                      <DeviceIcon className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
+                        <span>{dev.label}</span>
+                        {s.isCurrent && <Badge variant="gold">Current</Badge>}
+                        <Badge variant={isActive ? 'success' : 'neutral'}>
+                          {isActive ? 'Active' : s.status === 'EXPIRED' ? 'Expired' : 'Logged Out'}
+                        </Badge>
+                      </div>
+                      <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                        Logged in as{' '}
+                        <strong className="font-medium text-slate-700 dark:text-slate-200">
+                          {s.userName || user?.name || user?.username}
+                        </strong>{' '}
+                        ({s.userRole || user?.role})
+                      </div>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
-                      <span>{dev.label}</span>
-                      {s.isCurrent && <Badge variant="gold">Current</Badge>}
+
+                  <div className="flex items-center justify-between gap-4 pl-12 sm:justify-end sm:pl-0">
+                    <div className="grid grid-cols-2 gap-x-4 text-[11px] sm:text-right">
+                      <div>
+                        <div className="text-[10px] uppercase text-slate-400">Login Time</div>
+                        <div className="font-medium text-slate-700 tabular-nums dark:text-slate-200">
+                          {formatDisplayDateTime(s.loginAt || s.createdAt)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] uppercase text-slate-400">Logout Time</div>
+                        <div className="font-medium text-slate-700 tabular-nums dark:text-slate-200">
+                          {s.logoutAt ? formatDisplayDateTime(s.logoutAt) : isActive ? '—' : 'Expired'}
+                        </div>
+                      </div>
                     </div>
-                    <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                      Logged in as <strong className="font-medium text-slate-700 dark:text-slate-200">{user?.name || user?.username}</strong> ({user?.role})
-                    </div>
+                    {isActive && !s.isCurrent && (
+                      <button
+                        type="button"
+                        title="Sign out this device"
+                        onClick={() => void revokeSession(s.id)}
+                        className="shrink-0 rounded p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
-                {!s.isCurrent && (
-                  <button
-                    type="button"
-                    title="Sign out this device"
-                    onClick={() => void revokeSession(s.id)}
-                    className="shrink-0 rounded p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </Card>
     </div>

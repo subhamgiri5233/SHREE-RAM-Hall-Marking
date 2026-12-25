@@ -188,6 +188,7 @@ router.get(
     const sessions = await authService.listActiveSessions(
       req.user!.id,
       req.cookies?.[REFRESH_COOKIE_NAME],
+      req.user!.role === USER_ROLES.OWNER,
     );
     res.json({ success: true, data: sessions, requestId: req.requestId });
   }),
