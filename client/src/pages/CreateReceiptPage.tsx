@@ -26,6 +26,7 @@ import { api } from '@/lib/api';
 import {
   createIdempotencyKey,
   getApiErrorMessage,
+  invalidateBusinessQueries,
   paiseToRupeesInput,
   rupeesInputToPaise,
   triggerBlobDownload,
@@ -274,6 +275,8 @@ export function CreateReceiptPage() {
   const handlePrint = useReactToPrint({
     contentRef: printRef,
     documentTitle: savedReceipt?.receiptNumber || 'Sree-Ram-Receipt',
+    pageStyle:
+      '@page { margin: 2mm; } html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; text-align: center !important; } .printable-receipt { display: block !important; margin-left: auto !important; margin-right: auto !important; text-align: left !important; float: none !important; position: static !important; border: none !important; box-shadow: none !important; }',
   });
 
   const addRow = () => {
@@ -378,8 +381,7 @@ export function CreateReceiptPage() {
       const created = res.data.data as ReceiptDTO;
       setSavedReceipt(created);
       setIsDirty(false);
-      queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['receipts'] });
+      invalidateBusinessQueries(queryClient);
 
       toast.success(
         options.saveAsDraft

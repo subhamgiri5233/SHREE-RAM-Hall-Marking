@@ -10,7 +10,12 @@ import {
 } from '@shree-ram/shared';
 import { useAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
-import { createIdempotencyKey, getApiErrorMessage, triggerBlobDownload } from '@/lib/utils';
+import {
+  createIdempotencyKey,
+  getApiErrorMessage,
+  invalidateBusinessQueries,
+  triggerBlobDownload,
+} from '@/lib/utils';
 import {
   Button,
   Card,
@@ -55,9 +60,7 @@ export function PaymentsPage() {
       toast.success(refundTarget.mode === 'refund' ? 'Payment refunded.' : 'Payment reversed.');
       setRefundTarget(null);
       setReason('');
-      queryClient.invalidateQueries({ queryKey: ['payments'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['receipts'] });
+      invalidateBusinessQueries(queryClient);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     }

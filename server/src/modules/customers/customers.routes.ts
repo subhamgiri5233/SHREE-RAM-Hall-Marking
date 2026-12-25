@@ -7,6 +7,7 @@ import {
   PAYMENT_TRANSACTION_STATUS,
   PERMISSIONS,
   RECEIPT_STATUS,
+  USER_ROLES,
   updateCustomerSchema,
   ADJUSTMENT_TYPES,
 } from '@shree-ram/shared';
@@ -14,14 +15,16 @@ import {
   CustomerModel,
   FinancialAdjustmentModel,
   LedgerEntryModel,
+  PaymentAllocationModel,
   PaymentModel,
   ReceiptModel,
 } from '../../database/models/index.js';
 import { withTransaction } from '../../database/connection.js';
-import { ConflictError, NotFoundError } from '../../errors/AppError.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../errors/AppError.js';
 import {
   asyncHandler,
   authenticate,
+  hasPermission,
   requirePermission,
   validateBody,
 } from '../../middleware/index.js';
@@ -287,11 +290,104 @@ router.delete(
   requirePermission(PERMISSIONS.CUSTOMERS_UPDATE),
   asyncHandler(async (req, res) => {
     const customerId = toObjectId(String(req.params.id), 'customer id');
+    const cascade = req.query.cascade === 'true';
+
+    if (
+      cascade &&
+      req.user!.role !== USER_ROLES.OWNER &&
+      !hasPermission(req.user!, PERMISSIONS.RECEIPTS_VOID)
+    ) {
+      throw new ForbiddenError('You are not authorized to delete customer receipt history.');
+    }
+
     const customer = await CustomerModel.findById(customerId).lean();
     if (!customer) throw new NotFoundError('Customer not found.');
 
-    await withTransaction(async (session) => {
-      // Preserve historical receipt & payment financial records by detaching customerId
+    const summary = await withTransaction(async (session) => {
+      if (cascade) {
+        const [customerReceipts, customerPayments] = await Promise.all([
+          ReceiptModel.find({ customerId }).select('_id').session(session).lean(),
+          PaymentModel.find({ customerId }).select('_id').session(session).lean(),
+        ]);
+
+        const receiptIds = customerReceipts.map((r) => r._id);
+        const receiptAllocations = receiptIds.length
+          ? await PaymentAllocationModel.find({ receiptId: { $in: receiptIds } })
+              .session(session)
+              .lean()
+          : [];
+
+        const affectedPaymentIdSet = new Set<string>([
+          ...customerPayments.map((p) => String(p._id)),
+          ...receiptAllocations.map((a) => String(a.paymentId)),
+        ]);
+
+        if (receiptIds.length > 0) {
+          await PaymentAllocationModel.deleteMany(
+            { receiptId: { $in: receiptIds } },
+            { session },
+          );
+        }
+
+        let deletedPaymentsCount = 0;
+        for (const pid of affectedPaymentIdSet) {
+          const paymentObjId = toObjectId(pid);
+          const remainingAllocs = await PaymentAllocationModel.countDocuments({
+            paymentId: paymentObjId,
+          }).session(session);
+
+          if (remainingAllocs === 0) {
+            const pDel = await PaymentModel.deleteOne({ _id: paymentObjId }, { session });
+            deletedPaymentsCount += pDel.deletedCount;
+            await LedgerEntryModel.deleteMany({ paymentId: paymentObjId }, { session });
+            await FinancialAdjustmentModel.deleteMany({ paymentId: paymentObjId }, { session });
+          } else {
+            const removedSum = receiptAllocations
+              .filter((a) => String(a.paymentId) === pid && !a.reversedAt)
+              .reduce((sum, a) => sum + a.amountInPaise, 0);
+            const updateDoc: Record<string, unknown> = { $set: { customerId: null } };
+            if (removedSum > 0) updateDoc.$inc = { amountInPaise: -removedSum };
+            await PaymentModel.updateOne({ _id: paymentObjId }, updateDoc, { session });
+          }
+        }
+
+        if (receiptIds.length > 0) {
+          await FinancialAdjustmentModel.deleteMany({ receiptId: { $in: receiptIds } }, { session });
+          await LedgerEntryModel.deleteMany({ receiptId: { $in: receiptIds } }, { session });
+          await ReceiptModel.deleteMany({ _id: { $in: receiptIds } }, { session });
+        }
+
+        await LedgerEntryModel.deleteMany({ customerId }, { session });
+        await CustomerModel.deleteOne({ _id: customerId }, { session });
+
+        await recordAudit({
+          userId: req.user!.id,
+          userSnapshot: req.user!.username,
+          action: 'CUSTOMER_DELETED',
+          entityType: 'Customer',
+          entityId: String(customerId),
+          changes: {
+            customerCode: customer.customerCode,
+            name: customer.name,
+            phone: customer.phone,
+            cascade: true,
+            deletedReceiptsCount: receiptIds.length,
+            deletedPaymentsCount,
+          },
+          requestId: req.requestId,
+          session,
+        });
+
+        return {
+          deleted: true,
+          id: String(customerId),
+          cascade: true,
+          deletedReceiptsCount: receiptIds.length,
+          deletedPaymentsCount,
+        };
+      }
+
+      // Non-cascade detach mode: preserve historical receipt & payment financial records
       // (customerSnapshot on receipts remains intact for accurate accounting & printouts).
       await ReceiptModel.updateMany({ customerId }, { $set: { customerId: null } }, { session });
       await PaymentModel.updateMany({ customerId }, { $set: { customerId: null } }, { session });
@@ -304,13 +400,20 @@ router.delete(
         action: 'CUSTOMER_DELETED',
         entityType: 'Customer',
         entityId: String(customerId),
-        changes: { customerCode: customer.customerCode, name: customer.name, phone: customer.phone },
+        changes: {
+          customerCode: customer.customerCode,
+          name: customer.name,
+          phone: customer.phone,
+          cascade: false,
+        },
         requestId: req.requestId,
         session,
       });
+
+      return { deleted: true, id: String(customerId), cascade: false };
     });
 
-    res.json({ success: true, data: { deleted: true, id: String(customerId) }, requestId: req.requestId });
+    res.json({ success: true, data: summary, requestId: req.requestId });
   }),
 );
 

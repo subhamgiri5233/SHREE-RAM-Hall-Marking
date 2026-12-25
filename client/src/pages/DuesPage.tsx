@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import {
   createIdempotencyKey,
   getApiErrorMessage,
+  invalidateBusinessQueries,
   paiseToRupeesInput,
   rupeesInputToPaise,
 } from '@/lib/utils';
@@ -67,10 +68,7 @@ export function DuesPage() {
       toast.success('Due payment recorded.');
       setPayRow(null);
       setRef('');
-      queryClient.invalidateQueries({ queryKey: ['dues-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['dues-aging'] });
-      queryClient.invalidateQueries({ queryKey: ['dues-list'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+      invalidateBusinessQueries(queryClient);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     }

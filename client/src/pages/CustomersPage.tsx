@@ -13,6 +13,7 @@ import { api } from '@/lib/api';
 import {
   createIdempotencyKey,
   getApiErrorMessage,
+  invalidateBusinessQueries,
   rupeesInputToPaise,
   triggerBlobDownload,
 } from '@/lib/utils';
@@ -46,8 +47,11 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
   const [editing, setEditing] = useState<CustomerDTO | null>(null);
   const [form, setForm] = useState(EMPTY_CUST);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerDTO | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CustomerDTO | null>(null);
+  const [deletingCustomer, setDeletingCustomer] = useState(false);
   const [openingBalanceRupees, setOpeningBalanceRupees] = useState('');
   const [openingReason, setOpeningReason] = useState('');
+  const canDeleteHistory = isOwner || can(PERMISSIONS.RECEIPTS_VOID);
 
   const { data: customers = [], isLoading } = useQuery({
     queryKey: ['customers', search],
@@ -83,21 +87,32 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
         toast.success('Customer added.');
       }
       setModalOpen(false);
-      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      invalidateBusinessQueries(queryClient);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     }
   };
 
-  const handleDeleteCustomer = async (c: CustomerDTO) => {
-    if (!window.confirm(`Delete customer "${c.name}"? Old receipt snapshots stay preserved.`)) return;
+  const handleDeleteCustomer = async (cascade: boolean) => {
+    if (!deleteTarget) return;
+    setDeletingCustomer(true);
     try {
-      await api.delete(`/customers/${c.id}`);
-      toast.success('Customer deleted.');
-      queryClient.invalidateQueries({ queryKey: ['customers'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+      const qs = cascade ? '?cascade=true' : '';
+      await api.delete(`/customers/${deleteTarget.id}${qs}`);
+      toast.success(
+        cascade
+          ? `Deleted "${deleteTarget.name}" and all linked receipt history.`
+          : `Removed "${deleteTarget.name}" from directory (receipt snapshots kept).`,
+      );
+      if (selectedCustomer?.id === deleteTarget.id) {
+        setSelectedCustomer(null);
+      }
+      setDeleteTarget(null);
+      invalidateBusinessQueries(queryClient);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
+    } finally {
+      setDeletingCustomer(false);
     }
   };
 
@@ -123,8 +138,7 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
       toast.success('Opening balance posted to ledger.');
       setOpeningBalanceRupees('');
       setOpeningReason('');
-      queryClient.invalidateQueries({ queryKey: ['customer-ledger', selectedCustomer.id] });
-      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      invalidateBusinessQueries(queryClient);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     }
@@ -251,7 +265,7 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
                             <button
                               type="button"
                               title="Delete Customer"
-                              onClick={() => void handleDeleteCustomer(c)}
+                              onClick={() => setDeleteTarget(c)}
                               className="rounded p-1.5 text-red-500 hover:bg-red-50"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -438,6 +452,88 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
                 </div>
               </form>
             )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Delete Customer Confirmation Modal */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deletingCustomer) setDeleteTarget(null);
+        }}
+        title={`Delete Customer — ${deleteTarget?.name || ''}`}
+        description={
+          deleteTarget
+            ? 'Choose whether to delete this customer together with all purchase history, or remove them from the directory only.'
+            : undefined
+        }
+        maxWidth="max-w-lg"
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-900">
+              <div>
+                <div className="text-[10px] uppercase text-slate-400">Receipts</div>
+                <div className="mt-0.5 font-semibold tabular-nums">
+                  {deleteTarget.receiptCount ?? 0}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase text-slate-400">Total Billed</div>
+                <div className="mt-0.5 font-semibold tabular-nums">
+                  {formatINR(deleteTarget.totalBilledInPaise ?? 0)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase text-slate-400">Outstanding Due</div>
+                <div className="mt-0.5 font-semibold text-[#D97706] tabular-nums">
+                  {formatINR(deleteTarget.outstandingDueInPaise ?? 0)}
+                </div>
+              </div>
+            </div>
+
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              <strong className="text-slate-700 dark:text-slate-200">{deleteTarget.customerCode}</strong>
+              {deleteTarget.phone ? ` · ${deleteTarget.phone}` : ''}
+              {canDeleteHistory && (
+                <p className="mt-1.5">
+                  <strong>Delete Customer &amp; All History</strong> removes this customer along
+                  with linked receipts, sole payments, and ledger entries inside one database
+                  transaction. <strong>Remove From List Only</strong> keeps old receipts as
+                  historical snapshots.
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={deletingCustomer}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={deletingCustomer}
+                onClick={() => void handleDeleteCustomer(false)}
+              >
+                Remove From List Only
+              </Button>
+              {canDeleteHistory && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  isLoading={deletingCustomer}
+                  onClick={() => void handleDeleteCustomer(true)}
+                >
+                  Delete Customer &amp; All History
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </Modal>

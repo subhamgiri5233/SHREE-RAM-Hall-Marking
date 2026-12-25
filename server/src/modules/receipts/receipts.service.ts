@@ -1,3 +1,4 @@
+import type { ClientSession } from 'mongoose';
 import {
   calculateDueInPaise,
   calculateReceipt,
@@ -27,7 +28,10 @@ import {
   NotFoundError,
 } from '../../errors/AppError.js';
 import { hasPermission, type AuthUserContext } from '../../middleware/index.js';
-import { generateReceiptNumber } from '../../services/counter.service.js';
+import {
+  generateCustomerCode,
+  generateReceiptNumber,
+} from '../../services/counter.service.js';
 import { recordAudit } from '../../services/audit.service.js';
 import { getOrCreateShopSettings } from '../settings/settings.routes.js';
 import { recordPaymentWithinSession } from '../payments/payments.service.js';
@@ -219,6 +223,85 @@ async function resolveAuthoritativeReceiptCalculation(
   return { settings, items, calc };
 }
 
+async function resolveOrCreateCustomerInSession(
+  raw: {
+    name?: string;
+    phone?: string;
+    address?: string;
+    email?: string;
+  },
+  session: ClientSession,
+) {
+  const rawName = (raw.name ?? '').trim();
+  const rawPhone = (raw.phone ?? '').trim();
+  const rawAddress = (raw.address ?? '').trim();
+  const rawEmail = (raw.email ?? '').trim();
+
+  if (!rawName || rawName.toLowerCase() === 'walk-in customer') {
+    return null;
+  }
+
+  let matched = null;
+  if (rawPhone) {
+    matched = await CustomerModel.findOne({ isActive: true, name: rawName, phone: rawPhone })
+      .collation({ locale: 'en', strength: 2 })
+      .session(session)
+      .exec();
+    if (!matched) {
+      matched = await CustomerModel.findOne({ isActive: true, name: rawName, phone: '' })
+        .collation({ locale: 'en', strength: 2 })
+        .session(session)
+        .exec();
+    }
+  } else {
+    matched = await CustomerModel.findOne({ isActive: true, name: rawName, phone: '' })
+      .collation({ locale: 'en', strength: 2 })
+      .session(session)
+      .exec();
+  }
+
+  if (!matched) {
+    const customerCode = await generateCustomerCode(session);
+    const [created] = await CustomerModel.create(
+      [
+        {
+          customerCode,
+          name: rawName,
+          businessName: '',
+          phone: rawPhone,
+          alternatePhone: '',
+          email: rawEmail,
+          address: rawAddress,
+          notes: '',
+          creditLimitInPaise: 0,
+          isActive: true,
+        },
+      ],
+      { session },
+    );
+    matched = created;
+  } else {
+    let dirty = false;
+    if (rawPhone && !matched.phone) {
+      matched.phone = rawPhone;
+      dirty = true;
+    }
+    if (rawAddress && !matched.address) {
+      matched.address = rawAddress;
+      dirty = true;
+    }
+    if (rawEmail && !matched.email) {
+      matched.email = rawEmail;
+      dirty = true;
+    }
+    if (dirty) {
+      await matched.save({ session });
+    }
+  }
+
+  return matched;
+}
+
 export async function createReceipt(input: any, actor: AuthUserContext, requestId: string) {
   const idempotencyKey = input.idempotencyKey;
   if (idempotencyKey) {
@@ -230,8 +313,7 @@ export async function createReceipt(input: any, actor: AuthUserContext, requestI
 
   const { settings, items, calc } = await resolveAuthoritativeReceiptCalculation(input, actor);
 
-  let customerId = null;
-  let customerSnapshot = {
+  const initialCustomerSnapshot = {
     customerCode: '',
     name: input.walkInCustomer?.name?.trim() || 'Walk-in Customer',
     businessName: '',
@@ -239,64 +321,6 @@ export async function createReceipt(input: any, actor: AuthUserContext, requestI
     phone: input.walkInCustomer?.phone?.trim() || '',
     email: input.walkInCustomer?.email?.trim() || '',
   };
-
-  if (input.customerId) {
-    const cust = await CustomerModel.findById(toObjectId(input.customerId, 'customerId')).lean();
-    if (!cust) throw new NotFoundError('Selected customer not found.');
-    customerId = cust._id;
-    customerSnapshot = {
-      customerCode: cust.customerCode,
-      name: cust.name,
-      businessName: cust.businessName,
-      address: cust.address,
-      phone: cust.phone,
-      email: cust.email,
-    };
-  } else if (input.walkInCustomer?.name?.trim()) {
-    // Auto-find or create Customer record so typed Name/Mobile/Address receipts automatically
-    // appear inside Customers, Customer Ledger, and Dashboard Total Customers KPI.
-    const rawName = input.walkInCustomer.name.trim();
-    const rawPhone = input.walkInCustomer.phone?.trim() || '';
-    const rawAddress = input.walkInCustomer.address?.trim() || '';
-    const { generateCustomerCode } = await import('../../services/counter.service.js');
-
-    let matched = rawPhone
-      ? await CustomerModel.findOne({ phone: rawPhone, name: rawName })
-          .collation({ locale: 'en', strength: 2 })
-          .exec()
-      : await CustomerModel.findOne({ name: rawName, phone: '' })
-          .collation({ locale: 'en', strength: 2 })
-          .exec();
-
-    if (!matched) {
-      const customerCode = await generateCustomerCode();
-      matched = await CustomerModel.create({
-        customerCode,
-        name: rawName,
-        businessName: '',
-        phone: rawPhone,
-        alternatePhone: '',
-        email: input.walkInCustomer.email?.trim() || '',
-        address: rawAddress,
-        notes: '',
-        creditLimitInPaise: 0,
-        isActive: true,
-      });
-    } else if (rawAddress && !matched.address) {
-      matched.address = rawAddress;
-      await matched.save();
-    }
-
-    customerId = matched._id;
-    customerSnapshot = {
-      customerCode: matched.customerCode,
-      name: matched.name,
-      businessName: matched.businessName,
-      address: rawAddress || matched.address,
-      phone: rawPhone || matched.phone,
-      email: matched.email,
-    };
-  }
 
   const payments = input.saveAsDraft ? [] : (input.payments ?? []);
   const totalInitialPayment = payments.reduce(
@@ -339,6 +363,41 @@ export async function createReceipt(input: any, actor: AuthUserContext, requestI
   const createdReceipt = await withTransaction(async (session) => {
     const now = new Date();
     const isFinalized = !input.saveAsDraft;
+
+    let customerId = null;
+    let customerSnapshot = initialCustomerSnapshot;
+
+    if (input.customerId) {
+      const cust = await CustomerModel.findById(toObjectId(input.customerId, 'customerId'))
+        .session(session)
+        .lean();
+      if (!cust) throw new NotFoundError('Selected customer not found.');
+      customerId = cust._id;
+      customerSnapshot = {
+        customerCode: cust.customerCode,
+        name: cust.name,
+        businessName: cust.businessName,
+        address: cust.address,
+        phone: cust.phone,
+        email: cust.email,
+      };
+    } else if (isFinalized && input.walkInCustomer?.name?.trim()) {
+      // Auto-find or create Customer strictly inside the finalization transaction so
+      // rolled-back receipts and unfinalized drafts never leave orphan ghost customers.
+      const matched = await resolveOrCreateCustomerInSession(input.walkInCustomer, session);
+      if (matched) {
+        customerId = matched._id;
+        customerSnapshot = {
+          customerCode: matched.customerCode,
+          name: matched.name,
+          businessName: matched.businessName,
+          address: input.walkInCustomer.address?.trim() || matched.address,
+          phone: input.walkInCustomer.phone?.trim() || matched.phone,
+          email: matched.email,
+        };
+      }
+    }
+
     const receiptNumber = isFinalized
       ? await generateReceiptNumber(settings.receiptPrefix, settings.timezone, session, now)
       : null;
@@ -537,6 +596,22 @@ export async function finalizeDraftReceipt(
     }
 
     const now = new Date();
+
+    if (!receipt.customerId && receipt.customerSnapshot?.name?.trim()) {
+      const matched = await resolveOrCreateCustomerInSession(receipt.customerSnapshot, session);
+      if (matched) {
+        receipt.customerId = matched._id;
+        receipt.customerSnapshot = {
+          customerCode: matched.customerCode,
+          name: matched.name,
+          businessName: matched.businessName,
+          address: receipt.customerSnapshot.address?.trim() || matched.address,
+          phone: receipt.customerSnapshot.phone?.trim() || matched.phone,
+          email: matched.email,
+        };
+      }
+    }
+
     const receiptNumber = await generateReceiptNumber(
       settings.receiptPrefix,
       settings.timezone,
@@ -749,6 +824,21 @@ export async function deleteReceiptAtomically(
     await FinancialAdjustmentModel.deleteMany({ receiptId: id }, { session });
     await ReceiptModel.deleteOne({ _id: id }, { session });
 
+    // Clean up orphaned Customer record if this deleted receipt was their only activity.
+    let deletedOrphanCustomer = false;
+    if (receipt.customerId) {
+      const custId = receipt.customerId;
+      const [remainingReceipts, remainingPayments, remainingLedger] = await Promise.all([
+        ReceiptModel.countDocuments({ customerId: custId }).session(session),
+        PaymentModel.countDocuments({ customerId: custId }).session(session),
+        LedgerEntryModel.countDocuments({ customerId: custId }).session(session),
+      ]);
+      if (remainingReceipts === 0 && remainingPayments === 0 && remainingLedger === 0) {
+        const delRes = await CustomerModel.deleteOne({ _id: custId }, { session });
+        deletedOrphanCustomer = delRes.deletedCount > 0;
+      }
+    }
+
     await recordAudit({
       userId: actor.id,
       userSnapshot: actor.username,
@@ -762,6 +852,7 @@ export async function deleteReceiptAtomically(
         paidAmountInPaise: receipt.paidAmountInPaise,
         receiptStatus: receipt.receiptStatus,
         deletedPaymentsCount: deletedPaymentIds.length,
+        deletedOrphanCustomer,
       },
       requestId,
       session,
@@ -772,6 +863,7 @@ export async function deleteReceiptAtomically(
       id: String(id),
       receiptNumber: receipt.receiptNumber,
       deletedPaymentsCount: deletedPaymentIds.length,
+      deletedOrphanCustomer,
     };
   });
 }

@@ -1,6 +1,29 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import type { QueryClient } from '@tanstack/react-query';
 import { formatINR } from '@shree-ram/shared';
+
+const BUSINESS_QUERY_KEYS = [
+  'receipts',
+  'customers',
+  'customer-ledger',
+  'payments',
+  'dues-summary',
+  'dues-aging',
+  'dues-list',
+  'dashboard-summary',
+  'dashboard-sales-trend',
+  'dashboard-category-sales',
+  'dashboard-payment-overview',
+  'dashboard-outstanding',
+  'dashboard-recent',
+] as const;
+
+export function invalidateBusinessQueries(queryClient: QueryClient): void {
+  for (const key of BUSINESS_QUERY_KEYS) {
+    void queryClient.invalidateQueries({ queryKey: [key] });
+  }
+}
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

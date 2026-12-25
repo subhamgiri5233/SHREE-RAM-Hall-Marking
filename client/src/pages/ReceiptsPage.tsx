@@ -25,6 +25,7 @@ import { api } from '@/lib/api';
 import {
   createIdempotencyKey,
   getApiErrorMessage,
+  invalidateBusinessQueries,
   paiseToRupeesInput,
   rupeesInputToPaise,
   triggerBlobDownload,
@@ -87,6 +88,8 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const triggerPrint = useReactToPrint({
     contentRef: printRef,
     documentTitle: activeReceipt?.receiptNumber || 'Receipt',
+    pageStyle:
+      '@page { margin: 2mm; } html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; text-align: center !important; } .printable-receipt { display: block !important; margin-left: auto !important; margin-right: auto !important; text-align: left !important; float: none !important; position: static !important; border: none !important; box-shadow: none !important; }',
   });
 
   const openAndPrint = async (r: ReceiptDTO) => {
@@ -118,8 +121,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
     try {
       const res = await api.post(`/receipts/${r.id}/finalize`, { payments: [] });
       toast.success(`Finalized as ${res.data.data.receiptNumber}`);
-      queryClient.invalidateQueries({ queryKey: ['receipts'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+      invalidateBusinessQueries(queryClient);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     }
@@ -138,8 +140,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
       toast.success('Payment recorded successfully.');
       setPayModalReceipt(null);
       setPayRef('');
-      queryClient.invalidateQueries({ queryKey: ['receipts'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+      invalidateBusinessQueries(queryClient);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     }
@@ -152,16 +153,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
       await api.delete(`/receipts/${deleteModalReceipt.id}`);
       toast.success(`Receipt ${deleteModalReceipt.receiptNumber || 'DRAFT'} deleted.`);
       setDeleteModalReceipt(null);
-      queryClient.invalidateQueries({ queryKey: ['receipts'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-sales-trend'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-category-sales'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-payment-overview'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-outstanding'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-recent'] });
-      queryClient.invalidateQueries({ queryKey: ['payments'] });
-      queryClient.invalidateQueries({ queryKey: ['dues-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['dues-list'] });
+      invalidateBusinessQueries(queryClient);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     } finally {

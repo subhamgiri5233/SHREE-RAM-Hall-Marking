@@ -63,13 +63,16 @@
   background: rgba(100, 116, 139, 0.5);
 }
 
-/* Dedicated Thermal & A4 Receipt Printing Rules (matches reference 2nd photo exactly) */
+/* Dedicated Thermal & A4 Receipt Printing Rules (keeps photo #2 dimensions & centers cleanly) */
 @media print {
+  html,
   body {
+    width: 100% !important;
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
+    text-align: center !important;
   }
 
   .no-print {
@@ -77,11 +80,17 @@
   }
 
   .printable-receipt {
+    display: block !important;
+    box-sizing: border-box !important;
     box-shadow: none !important;
     border: none !important;
     background: #ffffff !important;
     color: #000000 !important;
-    margin: 0 auto !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    float: none !important;
+    position: static !important;
+    text-align: left !important;
     page-break-inside: auto;
   }
 
