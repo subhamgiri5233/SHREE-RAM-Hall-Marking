@@ -12,12 +12,14 @@ import {
   type ShopSettingsDTO,
   type UserDTO,
 } from '@shree-ram/shared';
-import { api, attemptTokenRefresh, setAccessToken, setOnAuthExpired } from '@/lib/api';
+import { api, attemptTokenRefreshWithUser, setAccessToken, setOnAuthExpired } from '@/lib/api';
+import { getCookieValue } from '@/lib/utils';
 
 interface AuthContextValue {
   user: UserDTO | null;
   settings: ShopSettingsDTO | null;
   isLoading: boolean;
+  isSlowBoot: boolean;
   isAuthenticated: boolean;
   login: (payload: { usernameOrEmail: string; password: string; totpCode?: string }) => Promise<UserDTO>;
   logout: () => Promise<void>;
@@ -32,7 +34,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserDTO | null>(null);
   const [settings, setSettings] = useState<ShopSettingsDTO | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => Boolean(getCookieValue('srhm_csrf')));
+  const [isSlowBoot, setIsSlowBoot] = useState(false);
 
   const fetchSettings = useCallback(async () => {
     try {
@@ -54,31 +57,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSettings(null);
     });
 
+    const hasSessionHint = Boolean(getCookieValue('srhm_csrf'));
+    if (!hasSessionHint) {
+      // No session cookie: open Login Page instantaneously (0ms) and warm up the API silently.
+      setIsLoading(false);
+      void fetch('https://shree-ram-hall-marking.onrender.com/health', {
+        mode: 'no-cors',
+        cache: 'no-store',
+      }).catch(() => {});
+      return;
+    }
+
     let mounted = true;
+    const slowTimer = window.setTimeout(() => {
+      if (mounted) setIsSlowBoot(true);
+    }, 3500);
+
     (async () => {
       try {
-        const token = await attemptTokenRefresh();
-        if (token && mounted) {
-          const [meRes, settingsRes] = await Promise.all([
-            api.get('/auth/me'),
-            api.get('/settings'),
-          ]);
-          if (mounted) {
-            setUser(meRes.data.data);
-            setSettings(settingsRes.data.data);
+        const refreshed = await attemptTokenRefreshWithUser();
+        if (refreshed?.accessToken && mounted) {
+          if (refreshed.user) {
+            setUser(refreshed.user as UserDTO);
+            // Load shop settings without blocking the initial dashboard paint
+            void fetchSettings();
+          } else {
+            const [meRes, settingsRes] = await Promise.all([
+              api.get('/auth/me'),
+              api.get('/settings'),
+            ]);
+            if (mounted) {
+              setUser(meRes.data.data);
+              setSettings(settingsRes.data.data);
+            }
           }
         }
       } catch {
         if (mounted) setUser(null);
       } finally {
-        if (mounted) setIsLoading(false);
+        window.clearTimeout(slowTimer);
+        if (mounted) {
+          setIsSlowBoot(false);
+          setIsLoading(false);
+        }
       }
     })();
 
     return () => {
       mounted = false;
+      window.clearTimeout(slowTimer);
     };
-  }, []);
+  }, [fetchSettings]);
 
   const login = useCallback(
     async (payload: { usernameOrEmail: string; password: string; totpCode?: string }) => {
@@ -118,6 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         settings,
         isLoading,
+        isSlowBoot,
         isAuthenticated: Boolean(user),
         login,
         logout,

@@ -45,9 +45,14 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config;
 });
 
-let refreshPromise: Promise<string | null> | null = null;
+export interface RefreshSessionResult {
+  accessToken: string;
+  user?: unknown;
+}
 
-export async function attemptTokenRefresh(): Promise<string | null> {
+let refreshPromise: Promise<RefreshSessionResult | null> | null = null;
+
+export async function attemptTokenRefreshWithUser(): Promise<RefreshSessionResult | null> {
   if (refreshPromise) return refreshPromise;
   refreshPromise = (async () => {
     try {
@@ -57,6 +62,7 @@ export async function attemptTokenRefresh(): Promise<string | null> {
         {},
         {
           withCredentials: true,
+          timeout: 65_000,
           headers: {
             'X-Requested-With': 'XMLHttpRequest',
             ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
@@ -65,9 +71,10 @@ export async function attemptTokenRefresh(): Promise<string | null> {
       );
       const nextToken = res.data?.data?.accessToken as string | undefined;
       const nextCsrf = res.data?.data?.csrfToken as string | undefined;
+      const nextUser = res.data?.data?.user;
       if (nextToken) {
         setAccessToken(nextToken, nextCsrf ?? null);
-        return nextToken;
+        return { accessToken: nextToken, user: nextUser };
       }
       return null;
     } catch {
@@ -78,6 +85,11 @@ export async function attemptTokenRefresh(): Promise<string | null> {
     }
   })();
   return refreshPromise;
+}
+
+export async function attemptTokenRefresh(): Promise<string | null> {
+  const result = await attemptTokenRefreshWithUser();
+  return result?.accessToken ?? null;
 }
 
 api.interceptors.response.use(

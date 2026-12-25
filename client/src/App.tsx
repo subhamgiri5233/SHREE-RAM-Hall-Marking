@@ -31,7 +31,7 @@ const queryClient = new QueryClient({
 });
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, isSlowBoot } = useAuth();
   if (isLoading) {
     return (
       <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#070B14]">
@@ -58,6 +58,11 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
           <div className="h-1 w-32 overflow-hidden rounded-full bg-slate-800">
             <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-[#A8863C] via-[#F5D76E] to-[#A8863C]" />
           </div>
+          {isSlowBoot && (
+            <p className="max-w-xs text-[11px] text-slate-400">
+              Waking up server… this takes ~30 seconds after inactivity.
+            </p>
+          )}
         </div>
       </div>
     );
