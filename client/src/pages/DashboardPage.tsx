@@ -110,12 +110,10 @@ export function DashboardPage() {
   const categories = (overview?.activeCategories ?? []) as Array<{ id: string; name: string; code: string }>;
   const summary = overview?.summary;
   const salesTrend = (overview?.salesTrend ?? []) as any[];
-  const catSales = overview ? { categories: overview.categories ?? [] } : undefined;
-  const payOverview = overview ? { methods: overview.methods ?? [] } : undefined;
-  const outstandingData = overview
-    ? { topOutstandingCustomers: overview.topOutstandingCustomers ?? [] }
-    : undefined;
-  const recent = overview ? { recentReceipts: overview.recentReceipts ?? [] } : undefined;
+  const catSales = { categories: overview?.categories ?? [] };
+  const payOverview = { methods: overview?.methods ?? [] };
+  const outstandingData = { topOutstandingCustomers: overview?.topOutstandingCustomers ?? [] };
+  const recent = { recentReceipts: overview?.recentReceipts ?? [] };
 
   const totalSalesPaise = summary?.totalSalesInPaise ?? 0;
   const totalReceivedPaise = summary?.totalReceivedInPaise ?? 0;

@@ -15,6 +15,31 @@ import {
 import { api, attemptTokenRefreshWithUser, setAccessToken, setOnAuthExpired } from '@/lib/api';
 import { getCookieValue } from '@/lib/utils';
 
+// Non-sensitive UI hint (NOT a token/secret) so cross-origin browsers know whether to attempt
+// the HttpOnly refresh cookie on page reload while letting logged-out visitors open /login in 0ms.
+const SESSION_HINT_KEY = 'srhm_session_active';
+
+function hasSessionHint(): boolean {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage.getItem(SESSION_HINT_KEY) === '1') {
+      return true;
+    }
+  } catch {
+    // Ignore storage access errors (private mode, etc.)
+  }
+  return Boolean(getCookieValue('srhm_csrf'));
+}
+
+function setSessionHint(active: boolean): void {
+  try {
+    if (typeof window === 'undefined') return;
+    if (active) window.localStorage.setItem(SESSION_HINT_KEY, '1');
+    else window.localStorage.removeItem(SESSION_HINT_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 interface AuthContextValue {
   user: UserDTO | null;
   settings: ShopSettingsDTO | null;
@@ -34,7 +59,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserDTO | null>(null);
   const [settings, setSettings] = useState<ShopSettingsDTO | null>(null);
-  const [isLoading, setIsLoading] = useState(() => Boolean(getCookieValue('srhm_csrf')));
+  const [isLoading, setIsLoading] = useState(() => hasSessionHint());
   const [isSlowBoot, setIsSlowBoot] = useState(false);
 
   const fetchSettings = useCallback(async () => {
@@ -53,13 +78,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setOnAuthExpired(() => {
+      setSessionHint(false);
       setUser(null);
       setSettings(null);
     });
 
-    const hasSessionHint = Boolean(getCookieValue('srhm_csrf'));
-    if (!hasSessionHint) {
-      // No session cookie: open Login Page instantaneously (0ms) and warm up the API silently.
+    if (!hasSessionHint()) {
+      // No session cookie or active-session hint: open Login Page instantaneously (0ms)
+      // and warm up the API silently in the background.
       setIsLoading(false);
       void fetch('https://shree-ram-hall-marking.onrender.com/health', {
         mode: 'no-cors',
@@ -77,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const refreshed = await attemptTokenRefreshWithUser();
         if (refreshed?.accessToken && mounted) {
+          setSessionHint(true);
           if (refreshed.user) {
             setUser(refreshed.user as UserDTO);
             // Load shop settings without blocking the initial dashboard paint
@@ -91,9 +118,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               setSettings(settingsRes.data.data);
             }
           }
+        } else if (mounted) {
+          setSessionHint(false);
+          setUser(null);
         }
       } catch {
-        if (mounted) setUser(null);
+        if (mounted) {
+          setSessionHint(false);
+          setUser(null);
+        }
       } finally {
         window.clearTimeout(slowTimer);
         if (mounted) {
@@ -114,6 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await api.post('/auth/login', payload);
       const { accessToken, csrfToken, user: loggedUser } = res.data.data;
       setAccessToken(accessToken, csrfToken ?? null);
+      setSessionHint(true);
       setUser(loggedUser);
       await fetchSettings();
       return loggedUser as UserDTO;
@@ -128,6 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Clear local session regardless
     }
     setAccessToken(null, null);
+    setSessionHint(false);
     setUser(null);
     setSettings(null);
   }, []);
