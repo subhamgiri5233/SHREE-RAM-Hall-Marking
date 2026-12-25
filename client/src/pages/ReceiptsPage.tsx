@@ -212,7 +212,6 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
             >
               <option value="">All Lifecycle</option>
               <option value="FINALIZED">Finalized</option>
-              <option value="DRAFT">Draft</option>
               <option value="VOID">Void</option>
             </Select>
           )}
@@ -339,7 +338,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                   )}
                   <button
                     type="button"
-                    title="Duplicate as Draft"
+                    title="Duplicate Receipt"
                     onClick={() => navigate('/receipts/new', { state: { duplicateFrom: r } })}
                     className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"
                   >
@@ -469,7 +468,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                         )}
                         <button
                           type="button"
-                          title="Duplicate as Draft"
+                          title="Duplicate Receipt"
                           onClick={() => navigate('/receipts/new', { state: { duplicateFrom: r } })}
                           className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
                         >

@@ -64,7 +64,6 @@ export function App() {
                 >
                   <Route index element={<DashboardPage />} />
                   <Route path="receipts/new" element={<CreateReceiptPage />} />
-                  <Route path="receipts/drafts" element={<ReceiptsPage draftsOnly />} />
                   <Route path="receipts" element={<ReceiptsPage />} />
                   <Route path="customers" element={<CustomersPage />} />
                   <Route path="ledger" element={<CustomersPage ledgerMode />} />

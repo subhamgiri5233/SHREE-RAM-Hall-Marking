@@ -1021,14 +1021,6 @@ export function CreateReceiptPage() {
                   <Download className="h-4 w-4" /> Save &amp; PDF
                 </Button>
               </div>
-              <Button
-                variant="secondary"
-                isLoading={submitting}
-                disabled={Boolean(savedReceipt)}
-                onClick={() => void submitReceipt({ saveAsDraft: true })}
-              >
-                Save as Draft
-              </Button>
             </div>
           </Card>
         </div>

@@ -8,7 +8,6 @@ import {
   Clock,
   CreditCard,
   FilePlus2,
-  FileText,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -53,7 +52,6 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Billing',
     items: [
       { to: '/receipts/new', label: 'Create Receipt', icon: FilePlus2, permission: PERMISSIONS.RECEIPTS_CREATE },
-      { to: '/receipts/drafts', label: 'Draft Receipts', icon: FileText, permission: PERMISSIONS.RECEIPTS_CREATE },
       { to: '/receipts', label: 'Receipt History', icon: Clock },
     ],
   },
