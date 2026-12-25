@@ -116,14 +116,22 @@ export function LoginPage() {
       </div>
 
       {/* Right login card */}
-      <div className="flex flex-1 items-center justify-center bg-[#F8FAFC] p-6 dark:bg-[#0B1120]">
-        <Card className="w-full max-w-md p-7">
-          <div className="mb-6 flex flex-col items-center text-center">
+      <div className="flex flex-1 items-center justify-center bg-[#F8FAFC] p-4 dark:bg-[#0B1120] sm:p-6">
+        <Card className="w-full max-w-md p-5 sm:p-7">
+          <div className="mb-5 flex flex-col items-center text-center sm:mb-6">
             <img
               src="/branding/sr-mark.svg"
               alt="SR Logo"
-              className="mb-3 h-14 w-14 rounded-xl shadow-sm lg:hidden"
+              className="mb-2.5 h-14 w-14 rounded-xl shadow-sm lg:hidden"
             />
+            <div className="mb-3 lg:hidden">
+              <div className="font-serif text-base font-bold tracking-wider text-[#0F172A] dark:text-white">
+                SREE RAM
+              </div>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8A6D29] dark:text-[#C6A75E]">
+                Assay &amp; Hallmarking Centre
+              </div>
+            </div>
             <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-[#0F172A]/5 text-[#0F172A] dark:bg-slate-800 dark:text-[#C6A75E]">
               <Lock className="h-4 w-4" />
             </div>

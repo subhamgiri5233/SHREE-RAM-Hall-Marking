@@ -162,7 +162,69 @@ export function DuesPage() {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Mobile Dues Cards */}
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+            {rows.map((r) => (
+              <div key={r.id} className="space-y-2.5 p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#0F172A] dark:text-slate-100">
+                      {r.receiptNumber}
+                    </div>
+                    <div className="truncate text-xs font-medium text-slate-700 dark:text-slate-300">
+                      {r.customerName}
+                      {r.customerPhone ? ` · ${r.customerPhone}` : ''}
+                    </div>
+                  </div>
+                  <Badge variant={r.isOverdue ? 'danger' : 'warning'}>
+                    {r.outstandingDays}d {r.isOverdue ? 'OVERDUE' : 'OPEN'}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-900/70">
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Billed</div>
+                    <div className="font-semibold tabular-nums">{formatINR(r.grandTotalInPaise)}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Paid</div>
+                    <div className="font-semibold text-[#16A34A] tabular-nums">
+                      {formatINR(r.paidAmountInPaise)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Due</div>
+                    <div className="font-bold text-[#D97706] tabular-nums">
+                      {formatINR(r.dueAmountInPaise)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-1.5">
+                  <Button size="sm" variant="secondary" onClick={() => void copyReminder(r)}>
+                    <Copy className="h-3.5 w-3.5" /> Reminder
+                  </Button>
+                  {can(PERMISSIONS.PAYMENTS_RECORD) && (
+                    <Button
+                      size="sm"
+                      variant="success"
+                      onClick={() => {
+                        setPayRow(r);
+                        setAmount(paiseToRupeesInput(r.dueAmountInPaise));
+                        setMethod(settings?.paymentMethods?.[0] || 'CASH');
+                      }}
+                    >
+                      <IndianRupee className="h-3.5 w-3.5" /> Collect
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-slate-900">
                 <tr>
@@ -220,6 +282,7 @@ export function DuesPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 

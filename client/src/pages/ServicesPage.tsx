@@ -187,7 +187,83 @@ export function ServicesPage() {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Mobile Item Cards */}
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+            {services.map((s) => (
+              <div key={s.id} className="space-y-2.5 p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-bold text-[#0F172A] dark:text-slate-100">
+                        {s.code}
+                      </span>
+                      <Badge variant={s.isActive ? 'success' : 'neutral'}>
+                        {s.isActive ? 'Active' : 'Inactive'}
+                      </Badge>
+                    </div>
+                    <div className="mt-0.5 truncate text-sm font-medium text-slate-800 dark:text-slate-200">
+                      {s.name}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      Unit: {s.billingUnit}
+                      {s.taxConfiguration?.enabled
+                        ? ` · ${s.taxConfiguration.label} ${(s.taxConfiguration.rateBps / 100).toFixed(2)}%`
+                        : ''}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right text-base font-bold text-[#0F172A] tabular-nums dark:text-[#C6A75E]">
+                    {formatINR(s.priceInPaise)}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  <button
+                    type="button"
+                    title="Price History"
+                    onClick={() => setHistorySvc(s)}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                  >
+                    <History className="h-4 w-4" />
+                  </button>
+                  {canManage && (
+                    <>
+                      <Button size="sm" variant="secondary" onClick={() => openEdit(s)}>
+                        <Edit3 className="h-3.5 w-3.5" /> Edit
+                      </Button>
+                      <button
+                        type="button"
+                        title="Duplicate"
+                        onClick={() => void duplicateItem(s)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                      >
+                        <Copy className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        title={s.isActive ? 'Disable' : 'Enable'}
+                        onClick={() => void toggleStatus(s)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                      >
+                        <Power className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Delete"
+                        onClick={() => void deleteItem(s)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-600 dark:border-red-900/60 dark:text-red-400"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-slate-900">
                 <tr>
@@ -274,6 +350,7 @@ export function ServicesPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 
@@ -284,7 +361,7 @@ export function ServicesPage() {
         maxWidth="max-w-md"
       >
         <form onSubmit={handleSave} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>Item Name *</Label>
               <Input
@@ -304,7 +381,7 @@ export function ServicesPage() {
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>Price (₹) *</Label>
               <Input

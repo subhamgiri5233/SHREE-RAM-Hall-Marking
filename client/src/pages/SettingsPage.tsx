@@ -361,7 +361,7 @@ export function SettingsPage() {
             </div>
           </Card>
 
-          <Button type="submit" size="lg" isLoading={saving}>
+          <Button type="submit" size="lg" isLoading={saving} className="w-full sm:w-auto">
             <Save className="h-4 w-4" /> Save Settings
           </Button>
         </form>
@@ -373,11 +373,13 @@ export function SettingsPage() {
               <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Live Receipt Preview ({form.paperWidth})
               </div>
-              <ReceiptTemplate
-                receipt={livePreviewReceipt}
-                paperWidth={form.paperWidth}
-                timeZone={form.timezone}
-              />
+              <div className="overflow-x-auto">
+                <ReceiptTemplate
+                  receipt={livePreviewReceipt}
+                  paperWidth={form.paperWidth}
+                  timeZone={form.timezone}
+                />
+              </div>
             </Card>
           </div>
         </div>

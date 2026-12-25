@@ -74,14 +74,14 @@ export function PaymentsPage() {
       />
 
       <Card className="p-3">
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search payment #, reference..."
             className="w-full sm:w-64"
           />
-          <Select value={method} onChange={(e) => setMethod(e.target.value)} className="w-44">
+          <Select value={method} onChange={(e) => setMethod(e.target.value)} className="w-full sm:w-44">
             <option value="">All Methods</option>
             <option value="CASH">Cash</option>
             <option value="UPI">UPI</option>
@@ -104,7 +104,70 @@ export function PaymentsPage() {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Mobile Payment Cards */}
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+            {payments.map((p) => (
+              <div key={p.id} className="space-y-2 p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-mono text-sm font-bold text-[#0F172A] dark:text-slate-100">
+                      {p.paymentNumber}
+                    </div>
+                    <div className="truncate text-xs font-medium text-slate-700 dark:text-slate-300">
+                      {p.customerName} · {p.paymentMethod}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {formatDisplayDateTime(p.receivedAt)}
+                      {p.allocations?.length
+                        ? ` · ${p.allocations.map((a) => a.receiptNumber).filter(Boolean).join(', ')}`
+                        : ''}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="text-sm font-bold text-[#16A34A] tabular-nums">
+                      {formatINR(p.amountInPaise)}
+                    </span>
+                    <StatusBadge status={p.transactionStatus} />
+                  </div>
+                </div>
+                {p.transactionReference && (
+                  <div className="font-mono text-[11px] text-slate-500">
+                    Ref: {p.transactionReference}
+                  </div>
+                )}
+                <div className="flex justify-end gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={async () => {
+                      try {
+                        const res = await api.get(`/payments/${p.id}/pdf`, { responseType: 'blob' });
+                        triggerBlobDownload(res.data, `${p.paymentNumber}.pdf`);
+                      } catch (err) {
+                        toast.error(getApiErrorMessage(err));
+                      }
+                    }}
+                  >
+                    <Download className="h-3.5 w-3.5" /> PDF
+                  </Button>
+                  {p.transactionStatus === 'SUCCESS' &&
+                    (isOwner || can(PERMISSIONS.PAYMENTS_REFUND)) && (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => setRefundTarget({ payment: p, mode: 'refund' })}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" /> Refund
+                      </Button>
+                    )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-slate-900">
                 <tr>
@@ -175,6 +238,7 @@ export function PaymentsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 

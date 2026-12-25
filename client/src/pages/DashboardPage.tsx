@@ -177,13 +177,13 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex items-center">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <div className="relative col-span-2 flex items-center sm:col-span-1">
             <Calendar className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
             <Select
               value={period}
               onChange={(e) => setPeriod(e.target.value as DashboardPeriodPreset)}
-              className="h-8 w-40 pl-8 text-xs font-medium"
+              className="h-9 w-full pl-8 text-xs font-medium sm:h-8 sm:w-40"
             >
               {PERIOD_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -193,26 +193,26 @@ export function DashboardPage() {
             </Select>
           </div>
           {period === 'CUSTOM' && (
-            <div className="flex items-center gap-1.5">
+            <div className="col-span-2 flex items-center gap-1.5 sm:col-span-1">
               <Input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="h-8 w-32 text-xs"
+                className="h-9 w-full text-xs sm:h-8 sm:w-32"
               />
-              <span className="text-xs text-slate-400">to</span>
+              <span className="shrink-0 text-xs text-slate-400">to</span>
               <Input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="h-8 w-32 text-xs"
+                className="h-9 w-full text-xs sm:h-8 sm:w-32"
               />
             </div>
           )}
           <Select
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
-            className="h-8 w-36 text-xs"
+            className="h-9 w-full text-xs sm:h-8 sm:w-36"
           >
             <option value="">All Categories</option>
             {(categories ?? []).map((c) => (
@@ -224,7 +224,7 @@ export function DashboardPage() {
           <Select
             value={paymentMethod}
             onChange={(e) => setPaymentMethod(e.target.value)}
-            className="h-8 w-32 text-xs"
+            className="h-9 w-full text-xs sm:h-8 sm:w-32"
           >
             <option value="">All Methods</option>
             <option value="CASH">Cash</option>
@@ -232,8 +232,8 @@ export function DashboardPage() {
             <option value="CARD">Card</option>
             <option value="BANK_TRANSFER">Bank</option>
           </Select>
-          <Link to="/receipts/new">
-            <Button size="sm" variant="gold">
+          <Link to="/receipts/new" className="col-span-2 sm:col-span-1">
+            <Button size="sm" variant="gold" className="w-full sm:w-auto">
               <FilePlus2 className="h-3.5 w-3.5" /> New Receipt
             </Button>
           </Link>
@@ -241,87 +241,87 @@ export function DashboardPage() {
       </div>
 
       {/* Primary 2x2 KPI Grid — matching reference aesthetic */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <Card
           onClick={() => navigate('/receipts')}
-          className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-slate-700"
+          className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-slate-700 sm:p-5"
         >
-          <div className="flex items-start justify-between">
-            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
+          <div className="flex items-start justify-between gap-1">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
               Total Sales
             </span>
-            <FileText className="h-4 w-4 text-slate-400" />
+            <FileText className="h-4 w-4 shrink-0 text-slate-400" />
           </div>
           {loadingSummary ? (
-            <Skeleton className="mt-3 h-10 w-44" />
+            <Skeleton className="mt-2 h-8 w-28 sm:mt-3 sm:h-10 sm:w-44" />
           ) : (
-            <div className="mt-3 text-3xl font-bold tracking-tight text-[#0F172A] tabular-nums dark:text-white sm:text-[34px]">
+            <div className="mt-2 truncate text-xl font-bold tracking-tight text-[#0F172A] tabular-nums dark:text-white sm:mt-3 sm:text-[34px]">
               {formatINR(totalSalesPaise, { decimals: totalSalesPaise % 100 === 0 ? 0 : 2 })}
             </div>
           )}
-          <p className="mt-2 text-xs font-medium text-[#22C55E]">Total billed amount</p>
+          <p className="mt-1.5 text-[11px] font-medium text-[#22C55E] sm:mt-2 sm:text-xs">Total billed</p>
         </Card>
 
         <Card
           onClick={() => navigate('/payments')}
-          className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-green-500/40 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-green-500/40"
+          className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 transition hover:border-green-500/40 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-green-500/40 sm:p-5"
         >
-          <div className="flex items-start justify-between">
-            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
-              Received Money
+          <div className="flex items-start justify-between gap-1">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
+              Received
             </span>
-            <Wallet className="h-4 w-4 text-[#22C55E]" />
+            <Wallet className="h-4 w-4 shrink-0 text-[#22C55E]" />
           </div>
           {loadingSummary ? (
-            <Skeleton className="mt-3 h-10 w-44" />
+            <Skeleton className="mt-2 h-8 w-28 sm:mt-3 sm:h-10 sm:w-44" />
           ) : (
-            <div className="mt-3 text-3xl font-bold tracking-tight text-[#16A34A] tabular-nums dark:text-[#22C55E] sm:text-[34px]">
+            <div className="mt-2 truncate text-xl font-bold tracking-tight text-[#16A34A] tabular-nums dark:text-[#22C55E] sm:mt-3 sm:text-[34px]">
               {formatINR(totalReceivedPaise, { decimals: totalReceivedPaise % 100 === 0 ? 0 : 2 })}
             </div>
           )}
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Actual collections</p>
+          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 sm:mt-2 sm:text-xs">Actual collections</p>
         </Card>
 
         <Card
           onClick={() => navigate('/dues')}
-          className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-amber-500/40 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-amber-500/40"
+          className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 transition hover:border-amber-500/40 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-amber-500/40 sm:p-5"
         >
-          <div className="flex items-start justify-between">
-            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
-              Outstanding Dues
+          <div className="flex items-start justify-between gap-1">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
+              Dues
             </span>
-            <Clock className="h-4 w-4 text-[#F59E0B]" />
+            <Clock className="h-4 w-4 shrink-0 text-[#F59E0B]" />
           </div>
           {loadingSummary ? (
-            <Skeleton className="mt-3 h-10 w-44" />
+            <Skeleton className="mt-2 h-8 w-28 sm:mt-3 sm:h-10 sm:w-44" />
           ) : (
-            <div className="mt-3 text-3xl font-bold tracking-tight text-[#D97706] tabular-nums dark:text-[#F59E0B] sm:text-[34px]">
+            <div className="mt-2 truncate text-xl font-bold tracking-tight text-[#D97706] tabular-nums dark:text-[#F59E0B] sm:mt-3 sm:text-[34px]">
               {formatINR(totalOutstandingPaise, { decimals: totalOutstandingPaise % 100 === 0 ? 0 : 2 })}
             </div>
           )}
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            Pending customer payments
+          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 sm:mt-2 sm:text-xs">
+            Pending payments
           </p>
         </Card>
 
         <Card
           onClick={() => navigate('/receipts')}
-          className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-slate-700"
+          className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-slate-700 sm:p-5"
         >
-          <div className="flex items-start justify-between">
-            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
-              Total Receipts
+          <div className="flex items-start justify-between gap-1">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
+              Receipts
             </span>
-            <Copy className="h-4 w-4 text-slate-400" />
+            <Copy className="h-4 w-4 shrink-0 text-slate-400" />
           </div>
           {loadingSummary ? (
-            <Skeleton className="mt-3 h-10 w-28" />
+            <Skeleton className="mt-2 h-8 w-16 sm:mt-3 sm:h-10 sm:w-28" />
           ) : (
-            <div className="mt-3 text-3xl font-bold tracking-tight text-[#0F172A] tabular-nums dark:text-white sm:text-[34px]">
+            <div className="mt-2 text-xl font-bold tracking-tight text-[#0F172A] tabular-nums dark:text-white sm:mt-3 sm:text-[34px]">
               {summary?.totalReceipts ?? 0}
             </div>
           )}
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Generated receipts</p>
+          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 sm:mt-2 sm:text-xs">Generated bills</p>
         </Card>
       </div>
 
@@ -663,7 +663,50 @@ export function DashboardPage() {
               View all
             </Link>
           </div>
-          <div className="overflow-x-auto">
+          {/* Mobile Recent Receipts Cards */}
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 md:hidden">
+            {(recent?.recentReceipts ?? []).length === 0 ? (
+              <div className="px-4 py-8 text-center text-xs text-slate-400">
+                No finalized receipts yet.
+              </div>
+            ) : (
+              recent.recentReceipts.map((r: any) => (
+                <div
+                  key={r.id}
+                  onClick={() => navigate('/receipts')}
+                  className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/30"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[#0F172A] dark:text-slate-100">
+                        {r.receiptNumber}
+                      </span>
+                      <StatusBadge status={r.paymentStatus} />
+                    </div>
+                    <div className="mt-0.5 truncate text-xs text-slate-600 dark:text-slate-300">
+                      {r.customerName}
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      {r.finalizedAt ? formatDisplayDateTime(r.finalizedAt) : ''}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="text-sm font-bold tabular-nums">
+                      {formatINR(r.grandTotalInPaise)}
+                    </div>
+                    {r.dueAmountInPaise > 0 && (
+                      <div className="text-[10px] font-semibold text-[#D97706] tabular-nums dark:text-[#F59E0B]">
+                        Due {formatINR(r.dueAmountInPaise)}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Recent Receipts Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-slate-900/60">
                 <tr>

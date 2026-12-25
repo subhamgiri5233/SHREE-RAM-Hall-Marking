@@ -190,7 +190,96 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Mobile Customer Cards */}
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+            {customers.map((c) => (
+              <div key={c.id} className="space-y-2.5 p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                      {c.name}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      <span className="font-mono">{c.customerCode}</span>
+                      {c.phone ? ` · ${c.phone}` : ''}
+                    </div>
+                    {c.businessName && (
+                      <div className="truncate text-[11px] text-slate-400">{c.businessName}</div>
+                    )}
+                  </div>
+                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    {c.receiptCount ?? 0} bill{(c.receiptCount ?? 0) === 1 ? '' : 's'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-900/70">
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Billed</div>
+                    <div className="font-semibold tabular-nums">
+                      {formatINR(c.totalBilledInPaise ?? 0)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Received</div>
+                    <div className="font-semibold text-[#16A34A] tabular-nums">
+                      {formatINR(c.totalReceivedInPaise ?? 0)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Due</div>
+                    <div className="font-semibold text-[#D97706] tabular-nums">
+                      {formatINR(c.outstandingDueInPaise ?? 0)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  {(isOwner || can(PERMISSIONS.CUSTOMERS_LEDGER_VIEW)) && (
+                    <Button size="sm" variant="secondary" onClick={() => setSelectedCustomer(c)}>
+                      <BookOpen className="h-3.5 w-3.5" /> Ledger
+                    </Button>
+                  )}
+                  {can(PERMISSIONS.CUSTOMERS_UPDATE) && (
+                    <>
+                      <button
+                        type="button"
+                        title="Edit"
+                        onClick={() => {
+                          setEditing(c);
+                          setForm({
+                            name: c.name,
+                            businessName: c.businessName,
+                            phone: c.phone,
+                            alternatePhone: c.alternatePhone,
+                            email: c.email,
+                            address: c.address,
+                            notes: c.notes,
+                            creditLimitRupees: String((c.creditLimitInPaise ?? 0) / 100),
+                          });
+                          setModalOpen(true);
+                        }}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                      >
+                        <Edit3 className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Delete Customer"
+                        onClick={() => setDeleteTarget(c)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-600 dark:border-red-900/60 dark:text-red-400"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-slate-900">
                 <tr>
@@ -279,6 +368,7 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 
@@ -290,7 +380,7 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
         maxWidth="max-w-lg"
       >
         <form onSubmit={handleSave} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>Customer Name *</Label>
               <Input
@@ -307,7 +397,7 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>Mobile Number</Label>
               <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
@@ -320,7 +410,7 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>Email</Label>
               <Input

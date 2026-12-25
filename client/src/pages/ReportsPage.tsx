@@ -80,13 +80,13 @@ export function ReportsPage() {
         }
       />
 
-      <div className="no-print flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-[#111A2E]">
+      <div className="no-print no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-[#111A2E] sm:flex-wrap">
         {REPORT_TABS.map((t) => (
           <button
             key={t.key}
             type="button"
             onClick={() => setTab(t.key)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
               tab === t.key
                 ? 'bg-[#0F172A] text-white dark:bg-[#C6A75E] dark:text-[#0F172A]'
                 : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'

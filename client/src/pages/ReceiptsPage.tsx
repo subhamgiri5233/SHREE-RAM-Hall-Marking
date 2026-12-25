@@ -191,15 +191,15 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
       />
 
       <Card className="p-3">
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Input
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Search receipt #, customer name, phone..."
-            className="w-full sm:w-72"
+            placeholder="Search receipt #, customer, phone..."
+            className="col-span-2 w-full sm:w-72"
           />
           {!draftsOnly && (
             <Select
@@ -208,7 +208,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                 setReceiptStatus(e.target.value);
                 setPage(1);
               }}
-              className="w-40"
+              className="w-full sm:w-40"
             >
               <option value="">All Lifecycle</option>
               <option value="FINALIZED">Finalized</option>
@@ -222,7 +222,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
               setPaymentStatus(e.target.value);
               setPage(1);
             }}
-            className="w-44"
+            className={draftsOnly ? 'col-span-2 w-full sm:w-44' : 'w-full sm:w-44'}
           >
             <option value="">All Payment Status</option>
             <option value="PAID">Paid</option>
@@ -249,7 +249,119 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Mobile Receipt Cards */}
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+            {receipts.map((r) => (
+              <div key={r.id} className="space-y-2.5 p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#0F172A] dark:text-slate-100">
+                      {r.receiptNumber || <span className="italic text-slate-400">DRAFT</span>}
+                    </div>
+                    <div className="truncate text-xs font-medium text-slate-700 dark:text-slate-300">
+                      {r.customerSnapshot.name}
+                      {r.customerSnapshot.phone ? ` · ${r.customerSnapshot.phone}` : ''}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {formatDisplayDateTime(r.finalizedAt || r.createdAt)} · {r.salespersonSnapshot.name}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <StatusBadge status={r.paymentStatus} />
+                    {r.receiptStatus !== 'FINALIZED' && <StatusBadge status={r.receiptStatus} />}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-900/70">
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Total</div>
+                    <div className="font-bold tabular-nums">{formatINR(r.grandTotalInPaise)}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Paid</div>
+                    <div className="font-semibold text-[#16A34A] tabular-nums">
+                      {formatINR(r.paidAmountInPaise)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Due</div>
+                    <div className="font-semibold text-[#D97706] tabular-nums">
+                      {formatINR(r.dueAmountInPaise)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setActiveReceipt(r);
+                      setPrintDuplicate(false);
+                    }}
+                  >
+                    <Eye className="h-3.5 w-3.5" /> View
+                  </Button>
+                  {r.receiptStatus === 'DRAFT' && (
+                    <Button size="sm" variant="success" onClick={() => void handleFinalizeDraft(r)}>
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Finalize
+                    </Button>
+                  )}
+                  {r.receiptStatus === 'FINALIZED' && (
+                    <>
+                      <Button size="sm" variant="primary" onClick={() => void openAndPrint(r)}>
+                        <Printer className="h-3.5 w-3.5" /> Print
+                      </Button>
+                      <button
+                        type="button"
+                        title="Download PDF"
+                        onClick={() => void handleDownloadPdf(r)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                      >
+                        <Download className="h-4 w-4" />
+                      </button>
+                      {r.dueAmountInPaise > 0 && can(PERMISSIONS.PAYMENTS_RECORD) && (
+                        <button
+                          type="button"
+                          title="Record Payment"
+                          onClick={() => {
+                            setPayModalReceipt(r);
+                            setPayAmount(paiseToRupeesInput(r.dueAmountInPaise));
+                            setPayMethod(settings?.paymentMethods?.[0] || 'CASH');
+                          }}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#16A34A] text-white"
+                        >
+                          <IndianRupee className="h-4 w-4" />
+                        </button>
+                      )}
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    title="Duplicate as Draft"
+                    onClick={() => navigate('/receipts/new', { state: { duplicateFrom: r } })}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                  >
+                    <Copy className="h-4 w-4" />
+                  </button>
+                  {(isOwner || can(PERMISSIONS.RECEIPTS_VOID)) && (
+                    <button
+                      type="button"
+                      title="Delete Receipt"
+                      onClick={() => setDeleteModalReceipt(r)}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-600 dark:border-red-900/60 dark:text-red-400"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-slate-900">
                 <tr>
@@ -380,6 +492,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         {meta && meta.totalPages > 1 && (

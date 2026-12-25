@@ -112,6 +112,25 @@ export function AppLayout() {
     .filter(Boolean)
     .map((segment) => segment.replace(/-/g, ' '));
 
+  const mobilePageTitle =
+    location.pathname === '/'
+      ? 'Dashboard'
+      : location.pathname === '/receipts/new'
+        ? 'New Receipt'
+        : location.pathname === '/receipts/drafts'
+          ? 'Drafts'
+          : location.pathname === '/receipts'
+            ? 'Receipts'
+            : location.pathname === '/items'
+              ? 'Items & Pricing'
+              : location.pathname === '/dues'
+                ? 'Outstanding Dues'
+                : location.pathname === '/ledger'
+                  ? 'Ledger'
+                  : breadcrumbs[breadcrumbs.length - 1]
+                    ? breadcrumbs[breadcrumbs.length - 1].replace(/\b\w/g, (c) => c.toUpperCase())
+                    : 'Sree Ram';
+
   const SidebarContent = (
     <div className="flex h-full flex-col bg-[#0F172A] text-slate-200">
       {/* Brand header */}
@@ -225,24 +244,35 @@ export function AppLayout() {
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="no-print fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-slate-950/60" onClick={() => setMobileOpen(false)} />
-          <aside className="relative z-10 h-full w-[250px]">{SidebarContent}</aside>
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside className="safe-top safe-bottom relative z-10 h-full w-[min(280px,84vw)] shadow-2xl">
+            {SidebarContent}
+          </aside>
         </div>
       )}
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
-        <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur dark:border-slate-800 dark:bg-[#0F172A]/95 lg:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="no-print safe-top sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur dark:border-slate-800 dark:bg-[#0F172A]/95 sm:h-16 sm:gap-3 sm:px-4 lg:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
-              className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
+            <div className="flex min-w-0 items-center gap-2 sm:hidden">
+              <img src="/branding/sr-mark.svg" alt="SR" className="h-7 w-7 shrink-0 rounded-md" />
+              <span className="truncate text-sm font-semibold text-[#0F172A] dark:text-white">
+                {mobilePageTitle}
+              </span>
+            </div>
             <div className="hidden items-center gap-1.5 text-xs text-slate-500 sm:flex">
               <span className="font-semibold text-[#0F172A] dark:text-slate-100">
                 {settings?.shopName || 'SREE RAM ASSAY AND HALLMARKING CENTRE'}
@@ -258,7 +288,7 @@ export function AppLayout() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <form onSubmit={handleGlobalSearch} className="relative hidden md:block">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
@@ -283,16 +313,16 @@ export function AppLayout() {
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle color theme"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 sm:h-8 sm:w-8"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
             <Link
               to="/profile"
-              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/70"
+              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-1 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/70 sm:px-2.5 sm:py-1"
             >
-              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0F172A] text-[10px] font-bold text-[#C6A75E]">
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0F172A] text-[11px] font-bold text-[#C6A75E] sm:h-6 sm:w-6 sm:text-[10px]">
                 {user?.name?.charAt(0).toUpperCase() || 'U'}
               </div>
               <div className="hidden text-left leading-tight sm:block">
@@ -308,9 +338,141 @@ export function AppLayout() {
         </header>
 
         {/* Page body */}
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 lg:p-6">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-3 pb-24 sm:p-4 sm:pb-24 lg:p-6 lg:pb-6">
           <Outlet />
         </main>
+
+        {/* Mobile Bottom Navigation Bar */}
+        <nav
+          aria-label="Mobile navigation"
+          className="no-print safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-[#0F172A]/95 lg:hidden"
+        >
+          <div className="grid h-16 grid-cols-5 items-center px-1">
+            {can(PERMISSIONS.DASHBOARD_VIEW) ? (
+              <NavLink
+                to="/"
+                end
+                className={({ isActive }) =>
+                  cn(
+                    'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors',
+                    isActive
+                      ? 'text-[#0F172A] dark:text-[#C6A75E]'
+                      : 'text-slate-500 dark:text-slate-400',
+                  )
+                }
+              >
+                <LayoutDashboard className="h-5 w-5" />
+                <span>Home</span>
+              </NavLink>
+            ) : (
+              <NavLink
+                to="/dues"
+                className={({ isActive }) =>
+                  cn(
+                    'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors',
+                    isActive
+                      ? 'text-[#0F172A] dark:text-[#C6A75E]'
+                      : 'text-slate-500 dark:text-slate-400',
+                  )
+                }
+              >
+                <Wallet className="h-5 w-5" />
+                <span>Dues</span>
+              </NavLink>
+            )}
+
+            <NavLink
+              to="/receipts"
+              end
+              className={({ isActive }) =>
+                cn(
+                  'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors',
+                  isActive
+                    ? 'text-[#0F172A] dark:text-[#C6A75E]'
+                    : 'text-slate-500 dark:text-slate-400',
+                )
+              }
+            >
+              <Clock className="h-5 w-5" />
+              <span>Receipts</span>
+            </NavLink>
+
+            {can(PERMISSIONS.RECEIPTS_CREATE) ? (
+              <NavLink
+                to="/receipts/new"
+                aria-label="Create Receipt"
+                className="flex flex-col items-center justify-center"
+              >
+                {({ isActive }) => (
+                  <span
+                    className={cn(
+                      'flex h-11 w-11 -translate-y-2 items-center justify-center rounded-2xl bg-[#C6A75E] text-[#0F172A] shadow-lg ring-4 ring-white transition active:scale-95 dark:ring-[#0F172A]',
+                      isActive && 'ring-[#C6A75E]/30 dark:ring-[#C6A75E]/30',
+                    )}
+                  >
+                    <FilePlus2 className="h-5 w-5" />
+                  </span>
+                )}
+              </NavLink>
+            ) : (
+              <NavLink
+                to="/payments"
+                className={({ isActive }) =>
+                  cn(
+                    'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors',
+                    isActive
+                      ? 'text-[#0F172A] dark:text-[#C6A75E]'
+                      : 'text-slate-500 dark:text-slate-400',
+                  )
+                }
+              >
+                <CreditCard className="h-5 w-5" />
+                <span>Payments</span>
+              </NavLink>
+            )}
+
+            {can(PERMISSIONS.CUSTOMERS_VIEW) ? (
+              <NavLink
+                to="/customers"
+                className={({ isActive }) =>
+                  cn(
+                    'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors',
+                    isActive
+                      ? 'text-[#0F172A] dark:text-[#C6A75E]'
+                      : 'text-slate-500 dark:text-slate-400',
+                  )
+                }
+              >
+                <Users className="h-5 w-5" />
+                <span>Customers</span>
+              </NavLink>
+            ) : (
+              <NavLink
+                to="/items"
+                className={({ isActive }) =>
+                  cn(
+                    'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors',
+                    isActive
+                      ? 'text-[#0F172A] dark:text-[#C6A75E]'
+                      : 'text-slate-500 dark:text-slate-400',
+                  )
+                }
+              >
+                <Wrench className="h-5 w-5" />
+                <span>Items</span>
+              </NavLink>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium text-slate-500 transition-colors hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-[#C6A75E]"
+            >
+              <Menu className="h-5 w-5" />
+              <span>More</span>
+            </button>
+          </div>
+        </nav>
       </div>
     </div>
   );

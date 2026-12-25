@@ -238,7 +238,7 @@ export function CategoriesPage() {
               placeholder="e.g., Hallmarking"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>Code *</Label>
               <Input
@@ -258,7 +258,7 @@ export function CategoriesPage() {
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>Parent Category</Label>
               <Select

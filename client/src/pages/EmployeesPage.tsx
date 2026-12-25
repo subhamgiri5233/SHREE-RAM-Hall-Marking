@@ -209,7 +209,7 @@ export function EmployeesPage() {
             <Label>Full Name *</Label>
             <Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>Username *</Label>
               <Input required value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase() })} />

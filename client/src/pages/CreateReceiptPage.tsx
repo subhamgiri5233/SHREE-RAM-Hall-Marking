@@ -405,7 +405,7 @@ export function CreateReceiptPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-20 md:pb-0">
       <PageHeader
         title="Create Sales Receipt"
         subtitle="Fast billing workspace — prices & totals are always verified by the server."
@@ -537,7 +537,7 @@ export function CreateReceiptPage() {
 
           {/* Service Line Items Section */}
           <Card className="p-4">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
                 2. Items
               </h2>
@@ -546,7 +546,157 @@ export function CreateReceiptPage() {
               </Button>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Card Layout for Fast Thumb Billing */}
+            <div className="space-y-3 md:hidden">
+              {lines.map((line, idx) => {
+                const svc = serviceById.get(line.serviceId);
+                const calcIdx = previewCalc.validLines.findIndex((v) => v.line.uid === line.uid);
+                const lineTotal =
+                  calcIdx >= 0 ? previewCalc.result?.lines[calcIdx]?.lineTotalInPaise ?? 0 : 0;
+
+                return (
+                  <div
+                    key={line.uid}
+                    className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700/80 dark:bg-slate-900/50"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        Item #{idx + 1}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-[#0F172A] tabular-nums dark:text-[#C6A75E]">
+                          {formatINR(lineTotal)}
+                        </span>
+                        {lines.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setLines((prev) => prev.filter((l) => l.uid !== line.uid))}
+                            className="rounded-lg p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
+                            aria-label="Remove item"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label>Item</Label>
+                      <Select
+                        value={line.serviceId}
+                        onChange={(e) => {
+                          const nextSvc = serviceById.get(e.target.value);
+                          setLines((prev) =>
+                            prev.map((l) =>
+                              l.uid === line.uid
+                                ? {
+                                    ...l,
+                                    serviceId: e.target.value,
+                                    categoryId: nextSvc?.categoryId ?? l.categoryId,
+                                    overridePriceRupees: '',
+                                    priceOverrideReason: '',
+                                  }
+                                : l,
+                            ),
+                          );
+                          setIsDirty(true);
+                        }}
+                      >
+                        <option value="">Select item...</option>
+                        {services.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.code} — {s.name} ({formatINR(s.priceInPaise)})
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <Label>Price (₹)</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          disabled={!canOverride || !svc}
+                          value={
+                            line.overridePriceRupees !== ''
+                              ? line.overridePriceRupees
+                              : svc
+                                ? paiseToRupeesInput(svc.priceInPaise)
+                                : ''
+                          }
+                          onChange={(e) =>
+                            setLines((prev) =>
+                              prev.map((l) =>
+                                l.uid === line.uid ? { ...l, overridePriceRupees: e.target.value } : l,
+                              ),
+                            )
+                          }
+                          className="text-right tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <Label>Qty</Label>
+                        <Input
+                          type="number"
+                          min="0.001"
+                          step={svc?.allowDecimalQuantity ? '0.001' : '1'}
+                          value={line.quantity}
+                          onChange={(e) => {
+                            setLines((prev) =>
+                              prev.map((l) =>
+                                l.uid === line.uid ? { ...l, quantity: e.target.value } : l,
+                              ),
+                            );
+                            setIsDirty(true);
+                          }}
+                          className="text-right tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <Label>Weight (g)</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.001"
+                          placeholder="Opt."
+                          value={line.weightGrams}
+                          onChange={(e) => {
+                            setLines((prev) =>
+                              prev.map((l) =>
+                                l.uid === line.uid ? { ...l, weightGrams: e.target.value } : l,
+                              ),
+                            );
+                            setIsDirty(true);
+                          }}
+                          className="text-right tabular-nums"
+                        />
+                      </div>
+                    </div>
+
+                    {svc && canOverride && line.overridePriceRupees.trim() !== '' && (
+                      <Input
+                        placeholder="Reason for price override (required)"
+                        value={line.priceOverrideReason}
+                        onChange={(e) =>
+                          setLines((prev) =>
+                            prev.map((l) =>
+                              l.uid === line.uid
+                                ? { ...l, priceOverrideReason: e.target.value }
+                                : l,
+                            ),
+                          )
+                        }
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table Layout */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[540px] text-left text-xs">
                 <thead className="border-b border-slate-200 text-[11px] uppercase text-slate-500 dark:border-slate-800">
                   <tr>
@@ -893,6 +1043,39 @@ export function CreateReceiptPage() {
           timeZone={settings?.timezone}
         />
       </div>
+
+      {/* Mobile Sticky Quick-Total Bar (above bottom nav) */}
+      {!savedReceipt && grandTotalPaise > 0 && (
+        <div className="no-print safe-bottom fixed inset-x-0 bottom-16 z-30 border-t border-slate-200 bg-white/95 px-3 py-2 shadow-lg backdrop-blur dark:border-slate-800 dark:bg-[#0F172A]/95 md:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+                Grand Total
+              </div>
+              <div className="truncate text-lg font-bold leading-tight text-[#0F172A] tabular-nums dark:text-white">
+                {formatINR(grandTotalPaise)}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setPreviewOpen(true)}
+              >
+                <Eye className="h-3.5 w-3.5" /> Preview
+              </Button>
+              <Button
+                size="sm"
+                variant="gold"
+                isLoading={submitting}
+                onClick={() => void submitReceipt({ saveAsDraft: false, afterAction: 'print' })}
+              >
+                <Printer className="h-3.5 w-3.5" /> Save &amp; Print
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Preview Modal */}
       <Modal
