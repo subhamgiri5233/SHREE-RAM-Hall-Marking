@@ -16,8 +16,6 @@ import {
   Receipt,
   Search,
   Settings,
-  Shield,
-  ShieldCheck,
   Sun,
   Plus,
   User,
@@ -78,7 +76,6 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Administration',
     items: [
       { to: '/employees', label: 'Employees', icon: Users, permission: PERMISSIONS.USERS_MANAGE },
-      { to: '/audit-logs', label: 'Audit Logs', icon: Shield, permission: PERMISSIONS.AUDIT_VIEW },
       { to: '/settings', label: 'Shop Settings', icon: Settings, permission: PERMISSIONS.SETTINGS_MANAGE },
     ],
   },
@@ -86,7 +83,6 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Account',
     items: [
       { to: '/profile', label: 'Profile', icon: User },
-      { to: '/security', label: 'Security', icon: ShieldCheck },
     ],
   },
 ];
