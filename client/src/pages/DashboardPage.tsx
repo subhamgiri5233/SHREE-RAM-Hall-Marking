@@ -240,88 +240,86 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* Primary 2x2 KPI Grid — matching reference aesthetic */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+      {/* Primary KPIs: single horizontal swipe row on mobile, 2x2 grid on desktop */}
+      <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible">
         <Card
           onClick={() => navigate('/receipts')}
-          className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-slate-700 sm:p-5"
+          className="min-w-[116px] shrink-0 snap-start cursor-pointer rounded-xl border border-slate-200 bg-white p-2.5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-slate-700 sm:min-w-0 sm:rounded-2xl sm:p-5"
         >
           <div className="flex items-start justify-between gap-1">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
+            <span className="truncate text-[10px] font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
               Total Sales
             </span>
-            <FileText className="h-4 w-4 shrink-0 text-slate-400" />
+            <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400 sm:h-4 sm:w-4" />
           </div>
           {loadingSummary ? (
-            <Skeleton className="mt-2 h-8 w-28 sm:mt-3 sm:h-10 sm:w-44" />
+            <Skeleton className="mt-1.5 h-6 w-20 sm:mt-3 sm:h-10 sm:w-44" />
           ) : (
-            <div className="mt-2 truncate text-xl font-bold tracking-tight text-[#0F172A] tabular-nums dark:text-white sm:mt-3 sm:text-[34px]">
+            <div className="mt-1.5 truncate text-base font-bold tracking-tight text-[#0F172A] tabular-nums dark:text-white sm:mt-3 sm:text-[34px]">
               {formatINR(totalSalesPaise, { decimals: totalSalesPaise % 100 === 0 ? 0 : 2 })}
             </div>
           )}
-          <p className="mt-1.5 text-[11px] font-medium text-[#22C55E] sm:mt-2 sm:text-xs">Total billed</p>
+          <p className="mt-1 truncate text-[10px] font-medium text-[#22C55E] sm:mt-2 sm:text-xs">Total billed</p>
         </Card>
 
         <Card
           onClick={() => navigate('/payments')}
-          className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 transition hover:border-green-500/40 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-green-500/40 sm:p-5"
+          className="min-w-[116px] shrink-0 snap-start cursor-pointer rounded-xl border border-slate-200 bg-white p-2.5 transition hover:border-green-500/40 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-green-500/40 sm:min-w-0 sm:rounded-2xl sm:p-5"
         >
           <div className="flex items-start justify-between gap-1">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
+            <span className="truncate text-[10px] font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
               Received
             </span>
-            <Wallet className="h-4 w-4 shrink-0 text-[#22C55E]" />
+            <Wallet className="h-3.5 w-3.5 shrink-0 text-[#22C55E] sm:h-4 sm:w-4" />
           </div>
           {loadingSummary ? (
-            <Skeleton className="mt-2 h-8 w-28 sm:mt-3 sm:h-10 sm:w-44" />
+            <Skeleton className="mt-1.5 h-6 w-20 sm:mt-3 sm:h-10 sm:w-44" />
           ) : (
-            <div className="mt-2 truncate text-xl font-bold tracking-tight text-[#16A34A] tabular-nums dark:text-[#22C55E] sm:mt-3 sm:text-[34px]">
+            <div className="mt-1.5 truncate text-base font-bold tracking-tight text-[#16A34A] tabular-nums dark:text-[#22C55E] sm:mt-3 sm:text-[34px]">
               {formatINR(totalReceivedPaise, { decimals: totalReceivedPaise % 100 === 0 ? 0 : 2 })}
             </div>
           )}
-          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 sm:mt-2 sm:text-xs">Actual collections</p>
+          <p className="mt-1 truncate text-[10px] text-slate-500 dark:text-slate-400 sm:mt-2 sm:text-xs">Collections</p>
         </Card>
 
         <Card
           onClick={() => navigate('/dues')}
-          className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 transition hover:border-amber-500/40 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-amber-500/40 sm:p-5"
+          className="min-w-[116px] shrink-0 snap-start cursor-pointer rounded-xl border border-slate-200 bg-white p-2.5 transition hover:border-amber-500/40 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-amber-500/40 sm:min-w-0 sm:rounded-2xl sm:p-5"
         >
           <div className="flex items-start justify-between gap-1">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
+            <span className="truncate text-[10px] font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
               Dues
             </span>
-            <Clock className="h-4 w-4 shrink-0 text-[#F59E0B]" />
+            <Clock className="h-3.5 w-3.5 shrink-0 text-[#F59E0B] sm:h-4 sm:w-4" />
           </div>
           {loadingSummary ? (
-            <Skeleton className="mt-2 h-8 w-28 sm:mt-3 sm:h-10 sm:w-44" />
+            <Skeleton className="mt-1.5 h-6 w-16 sm:mt-3 sm:h-10 sm:w-44" />
           ) : (
-            <div className="mt-2 truncate text-xl font-bold tracking-tight text-[#D97706] tabular-nums dark:text-[#F59E0B] sm:mt-3 sm:text-[34px]">
+            <div className="mt-1.5 truncate text-base font-bold tracking-tight text-[#D97706] tabular-nums dark:text-[#F59E0B] sm:mt-3 sm:text-[34px]">
               {formatINR(totalOutstandingPaise, { decimals: totalOutstandingPaise % 100 === 0 ? 0 : 2 })}
             </div>
           )}
-          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 sm:mt-2 sm:text-xs">
-            Pending payments
-          </p>
+          <p className="mt-1 truncate text-[10px] text-slate-500 dark:text-slate-400 sm:mt-2 sm:text-xs">Pending</p>
         </Card>
 
         <Card
           onClick={() => navigate('/receipts')}
-          className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-slate-700 sm:p-5"
+          className="min-w-[100px] shrink-0 snap-start cursor-pointer rounded-xl border border-slate-200 bg-white p-2.5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-slate-700 sm:min-w-0 sm:rounded-2xl sm:p-5"
         >
           <div className="flex items-start justify-between gap-1">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
+            <span className="truncate text-[10px] font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
               Receipts
             </span>
-            <Copy className="h-4 w-4 shrink-0 text-slate-400" />
+            <Copy className="h-3.5 w-3.5 shrink-0 text-slate-400 sm:h-4 sm:w-4" />
           </div>
           {loadingSummary ? (
-            <Skeleton className="mt-2 h-8 w-16 sm:mt-3 sm:h-10 sm:w-28" />
+            <Skeleton className="mt-1.5 h-6 w-12 sm:mt-3 sm:h-10 sm:w-28" />
           ) : (
-            <div className="mt-2 text-xl font-bold tracking-tight text-[#0F172A] tabular-nums dark:text-white sm:mt-3 sm:text-[34px]">
+            <div className="mt-1.5 text-base font-bold tracking-tight text-[#0F172A] tabular-nums dark:text-white sm:mt-3 sm:text-[34px]">
               {summary?.totalReceipts ?? 0}
             </div>
           )}
-          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 sm:mt-2 sm:text-xs">Generated bills</p>
+          <p className="mt-1 truncate text-[10px] text-slate-500 dark:text-slate-400 sm:mt-2 sm:text-xs">Bills</p>
         </Card>
       </div>
 
