@@ -13,11 +13,14 @@ import {
   LogOut,
   Menu,
   Moon,
+  MoreHorizontal,
+  Receipt,
   Search,
   Settings,
   Shield,
   ShieldCheck,
   Sun,
+  Plus,
   User,
   Users,
   Wallet,
@@ -111,25 +114,6 @@ export function AppLayout() {
     .split('/')
     .filter(Boolean)
     .map((segment) => segment.replace(/-/g, ' '));
-
-  const mobilePageTitle =
-    location.pathname === '/'
-      ? 'Dashboard'
-      : location.pathname === '/receipts/new'
-        ? 'New Receipt'
-        : location.pathname === '/receipts/drafts'
-          ? 'Drafts'
-          : location.pathname === '/receipts'
-            ? 'Receipts'
-            : location.pathname === '/items'
-              ? 'Items & Pricing'
-              : location.pathname === '/dues'
-                ? 'Outstanding Dues'
-                : location.pathname === '/ledger'
-                  ? 'Ledger'
-                  : breadcrumbs[breadcrumbs.length - 1]
-                    ? breadcrumbs[breadcrumbs.length - 1].replace(/\b\w/g, (c) => c.toUpperCase())
-                    : 'Sree Ram';
 
   const SidebarContent = (
     <div className="flex h-full flex-col bg-[#0F172A] text-slate-200">
@@ -257,22 +241,32 @@ export function AppLayout() {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
-        <header className="no-print safe-top sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur dark:border-slate-800 dark:bg-[#0F172A]/95 sm:h-16 sm:gap-3 sm:px-4 lg:px-6">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <header className="no-print safe-top sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur dark:border-slate-800/90 dark:bg-[#0B121E]/95 sm:h-16 sm:gap-3 sm:px-4 lg:px-6">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800 lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="flex min-w-0 items-center gap-2 sm:hidden">
-              <img src="/branding/sr-mark.svg" alt="SR" className="h-7 w-7 shrink-0 rounded-md" />
-              <span className="truncate text-sm font-semibold text-[#0F172A] dark:text-white">
-                {mobilePageTitle}
-              </span>
-            </div>
+            <Link to="/" className="flex min-w-0 items-center gap-2.5 sm:hidden">
+              <img
+                src="/branding/sr-mark.svg"
+                alt="SR"
+                className="h-8 w-8 shrink-0 rounded-lg border border-[#C6A75E]/60"
+              />
+              <span className="h-6 w-px shrink-0 bg-slate-300 dark:bg-slate-700" />
+              <div className="min-w-0 leading-tight">
+                <div className="truncate font-serif text-sm font-bold tracking-wider text-[#0F172A] dark:text-white">
+                  SREE RAM
+                </div>
+                <div className="truncate text-[8px] font-semibold uppercase tracking-[0.14em] text-[#8A6D29] dark:text-[#E5C96F]">
+                  Assay &amp; Hallmarking ERP
+                </div>
+              </div>
+            </Link>
             <div className="hidden items-center gap-1.5 text-xs text-slate-500 sm:flex">
               <span className="font-semibold text-[#0F172A] dark:text-slate-100">
                 {settings?.shopName || 'SREE RAM ASSAY AND HALLMARKING CENTRE'}
@@ -288,7 +282,7 @@ export function AppLayout() {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             <form onSubmit={handleGlobalSearch} className="relative hidden md:block">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
@@ -313,16 +307,18 @@ export function AppLayout() {
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle color theme"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 sm:h-8 sm:w-8"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 sm:border sm:border-slate-200 sm:dark:border-slate-700"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
+            <span className="h-5 w-px bg-slate-300 dark:bg-slate-700 sm:hidden" />
+
             <Link
               to="/profile"
-              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-1 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/70 sm:px-2.5 sm:py-1"
+              className="flex items-center gap-2 rounded-full sm:rounded-lg sm:border sm:border-slate-200 sm:bg-slate-50 sm:px-2.5 sm:py-1 sm:hover:bg-slate-100 sm:dark:border-slate-700 sm:dark:bg-slate-800/70"
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0F172A] text-[11px] font-bold text-[#C6A75E] sm:h-6 sm:w-6 sm:text-[10px]">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5D76E] text-xs font-bold text-[#0F172A] sm:h-6 sm:w-6 sm:bg-[#0F172A] sm:text-[10px] sm:text-[#C6A75E]">
                 {user?.name?.charAt(0).toUpperCase() || 'U'}
               </div>
               <div className="hidden text-left leading-tight sm:block">
@@ -345,39 +341,53 @@ export function AppLayout() {
         {/* Mobile Bottom Navigation Bar */}
         <nav
           aria-label="Mobile navigation"
-          className="no-print safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-[#0F172A]/95 lg:hidden"
+          className="no-print safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800/90 dark:bg-[#0B121E]/95 lg:hidden"
         >
-          <div className="grid h-16 grid-cols-5 items-center px-1">
+          <div className="grid h-[64px] grid-cols-5 items-center px-1">
             {can(PERMISSIONS.DASHBOARD_VIEW) ? (
               <NavLink
                 to="/"
                 end
                 className={({ isActive }) =>
                   cn(
-                    'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors',
+                    'relative flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors',
                     isActive
-                      ? 'text-[#0F172A] dark:text-[#C6A75E]'
-                      : 'text-slate-500 dark:text-slate-400',
+                      ? 'text-[#0F172A] dark:text-[#F5D76E]'
+                      : 'text-slate-500 dark:text-slate-300',
                   )
                 }
               >
-                <LayoutDashboard className="h-5 w-5" />
-                <span>Home</span>
+                {({ isActive }) => (
+                  <>
+                    <LayoutDashboard className="h-5 w-5" />
+                    <span>Overview</span>
+                    {isActive && (
+                      <span className="absolute bottom-0 h-0.5 w-10 rounded-full bg-[#C6A75E] dark:bg-[#F5D76E]" />
+                    )}
+                  </>
+                )}
               </NavLink>
             ) : (
               <NavLink
                 to="/dues"
                 className={({ isActive }) =>
                   cn(
-                    'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors',
+                    'relative flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors',
                     isActive
-                      ? 'text-[#0F172A] dark:text-[#C6A75E]'
-                      : 'text-slate-500 dark:text-slate-400',
+                      ? 'text-[#0F172A] dark:text-[#F5D76E]'
+                      : 'text-slate-500 dark:text-slate-300',
                   )
                 }
               >
-                <Wallet className="h-5 w-5" />
-                <span>Dues</span>
+                {({ isActive }) => (
+                  <>
+                    <Wallet className="h-5 w-5" />
+                    <span>Dues</span>
+                    {isActive && (
+                      <span className="absolute bottom-0 h-0.5 w-10 rounded-full bg-[#C6A75E] dark:bg-[#F5D76E]" />
+                    )}
+                  </>
+                )}
               </NavLink>
             )}
 
@@ -386,43 +396,44 @@ export function AppLayout() {
               end
               className={({ isActive }) =>
                 cn(
-                  'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors',
+                  'relative flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors',
                   isActive
-                    ? 'text-[#0F172A] dark:text-[#C6A75E]'
-                    : 'text-slate-500 dark:text-slate-400',
+                    ? 'text-[#0F172A] dark:text-[#F5D76E]'
+                    : 'text-slate-500 dark:text-slate-300',
                 )
               }
             >
-              <Clock className="h-5 w-5" />
-              <span>Receipts</span>
+              {({ isActive }) => (
+                <>
+                  <Receipt className="h-5 w-5" />
+                  <span>Receipts</span>
+                  {isActive && (
+                    <span className="absolute bottom-0 h-0.5 w-10 rounded-full bg-[#C6A75E] dark:bg-[#F5D76E]" />
+                  )}
+                </>
+              )}
             </NavLink>
 
             {can(PERMISSIONS.RECEIPTS_CREATE) ? (
               <NavLink
                 to="/receipts/new"
-                aria-label="Create Receipt"
-                className="flex flex-col items-center justify-center"
+                aria-label="New Receipt"
+                className="flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-200"
               >
-                {({ isActive }) => (
-                  <span
-                    className={cn(
-                      'flex h-11 w-11 -translate-y-2 items-center justify-center rounded-2xl bg-[#C6A75E] text-[#0F172A] shadow-lg ring-4 ring-white transition active:scale-95 dark:ring-[#0F172A]',
-                      isActive && 'ring-[#C6A75E]/30 dark:ring-[#C6A75E]/30',
-                    )}
-                  >
-                    <FilePlus2 className="h-5 w-5" />
-                  </span>
-                )}
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F5D76E] text-[#0F172A] shadow-md transition active:scale-95">
+                  <Plus className="h-5 w-5 stroke-[2.5]" />
+                </span>
+                <span>New Receipt</span>
               </NavLink>
             ) : (
               <NavLink
                 to="/payments"
                 className={({ isActive }) =>
                   cn(
-                    'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors',
+                    'relative flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors',
                     isActive
-                      ? 'text-[#0F172A] dark:text-[#C6A75E]'
-                      : 'text-slate-500 dark:text-slate-400',
+                      ? 'text-[#0F172A] dark:text-[#F5D76E]'
+                      : 'text-slate-500 dark:text-slate-300',
                   )
                 }
               >
@@ -436,25 +447,32 @@ export function AppLayout() {
                 to="/customers"
                 className={({ isActive }) =>
                   cn(
-                    'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors',
+                    'relative flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors',
                     isActive
-                      ? 'text-[#0F172A] dark:text-[#C6A75E]'
-                      : 'text-slate-500 dark:text-slate-400',
+                      ? 'text-[#0F172A] dark:text-[#F5D76E]'
+                      : 'text-slate-500 dark:text-slate-300',
                   )
                 }
               >
-                <Users className="h-5 w-5" />
-                <span>Customers</span>
+                {({ isActive }) => (
+                  <>
+                    <Users className="h-5 w-5" />
+                    <span>Customers</span>
+                    {isActive && (
+                      <span className="absolute bottom-0 h-0.5 w-10 rounded-full bg-[#C6A75E] dark:bg-[#F5D76E]" />
+                    )}
+                  </>
+                )}
               </NavLink>
             ) : (
               <NavLink
                 to="/items"
                 className={({ isActive }) =>
                   cn(
-                    'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors',
+                    'relative flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors',
                     isActive
-                      ? 'text-[#0F172A] dark:text-[#C6A75E]'
-                      : 'text-slate-500 dark:text-slate-400',
+                      ? 'text-[#0F172A] dark:text-[#F5D76E]'
+                      : 'text-slate-500 dark:text-slate-300',
                   )
                 }
               >
@@ -466,9 +484,9 @@ export function AppLayout() {
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium text-slate-500 transition-colors hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-[#C6A75E]"
+              className="flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-500 transition-colors hover:text-[#0F172A] dark:text-slate-300 dark:hover:text-[#F5D76E]"
             >
-              <Menu className="h-5 w-5" />
+              <MoreHorizontal className="h-5 w-5" />
               <span>More</span>
             </button>
           </div>

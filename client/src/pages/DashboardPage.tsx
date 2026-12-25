@@ -6,6 +6,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -18,10 +19,13 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Coins,
   Copy,
   CreditCard,
   FilePlus2,
   FileText,
+  Hourglass,
+  ReceiptText,
   TrendingUp,
   Users,
   Wallet,
@@ -165,25 +169,51 @@ export function DashboardPage() {
   const maxCategorySales = Math.max(...categoryRows.map((c) => c.salesInPaise), 1);
 
   return (
-    <div className="space-y-7 pb-6">
-      {/* Header Row matching reference: Business Overview + Period Pill */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#0F172A] dark:text-white">
+    <div className="space-y-4 pb-6 sm:space-y-7">
+      {/* Header Row — exact compact single-line mobile bar matching reference */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center justify-between gap-2 sm:block">
+          <h1 className="truncate text-lg font-bold tracking-tight text-[#0F172A] dark:text-white sm:text-xl sm:font-semibold">
             Business Overview
           </h1>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 hidden text-xs text-slate-500 dark:text-slate-400 sm:block">
             Live data from MongoDB · {summary?.period?.timeZone || 'Asia/Kolkata'} · Indian FY (Apr 1 – Mar 31)
           </p>
+          {/* Mobile compact controls inline with title */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+            <div className="relative flex items-center">
+              <Calendar className="pointer-events-none absolute left-2 h-3 w-3 text-slate-400" />
+              <Select
+                value={period}
+                onChange={(e) => setPeriod(e.target.value as DashboardPeriodPreset)}
+                className="h-8 w-[108px] rounded-lg border-slate-300 bg-white pl-6 pr-1.5 text-[11px] font-medium dark:border-slate-700 dark:bg-[#0D131F]"
+              >
+                {PERIOD_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <Link to="/receipts/new">
+              <Button
+                size="sm"
+                className="h-8 gap-1 rounded-lg bg-[#F5D76E] px-2.5 text-[11px] font-semibold text-[#0F172A] hover:bg-[#EACA5D]"
+              >
+                <FilePlus2 className="h-3.5 w-3.5" /> New Receipt
+              </Button>
+            </Link>
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <div className="relative col-span-2 flex items-center sm:col-span-1">
+        {/* Desktop filter controls */}
+        <div className="hidden sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+          <div className="relative flex items-center">
             <Calendar className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
             <Select
               value={period}
               onChange={(e) => setPeriod(e.target.value as DashboardPeriodPreset)}
-              className="h-9 w-full pl-8 text-xs font-medium sm:h-8 sm:w-40"
+              className="h-8 w-40 pl-8 text-xs font-medium"
             >
               {PERIOD_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -193,26 +223,26 @@ export function DashboardPage() {
             </Select>
           </div>
           {period === 'CUSTOM' && (
-            <div className="col-span-2 flex items-center gap-1.5 sm:col-span-1">
+            <div className="flex items-center gap-1.5">
               <Input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="h-9 w-full text-xs sm:h-8 sm:w-32"
+                className="h-8 w-32 text-xs"
               />
               <span className="shrink-0 text-xs text-slate-400">to</span>
               <Input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="h-9 w-full text-xs sm:h-8 sm:w-32"
+                className="h-8 w-32 text-xs"
               />
             </div>
           )}
           <Select
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
-            className="h-9 w-full text-xs sm:h-8 sm:w-36"
+            className="h-8 w-36 text-xs"
           >
             <option value="">All Categories</option>
             {(categories ?? []).map((c) => (
@@ -224,7 +254,7 @@ export function DashboardPage() {
           <Select
             value={paymentMethod}
             onChange={(e) => setPaymentMethod(e.target.value)}
-            className="h-9 w-full text-xs sm:h-8 sm:w-32"
+            className="h-8 w-32 text-xs"
           >
             <option value="">All Methods</option>
             <option value="CASH">Cash</option>
@@ -232,16 +262,370 @@ export function DashboardPage() {
             <option value="CARD">Card</option>
             <option value="BANK_TRANSFER">Bank</option>
           </Select>
-          <Link to="/receipts/new" className="col-span-2 sm:col-span-1">
-            <Button size="sm" variant="gold" className="w-full sm:w-auto">
+          <Link to="/receipts/new">
+            <Button size="sm" variant="gold">
               <FilePlus2 className="h-3.5 w-3.5" /> New Receipt
             </Button>
           </Link>
         </div>
+
+        {/* Mobile Custom Date Range (only when Custom is selected) */}
+        {period === 'CUSTOM' && (
+          <div className="flex items-center gap-1.5 sm:hidden">
+            <Input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="h-9 w-full text-xs"
+            />
+            <span className="shrink-0 text-xs text-slate-400">to</span>
+            <Input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="h-9 w-full text-xs"
+            />
+          </div>
+        )}
       </div>
 
-      {/* Primary KPIs: single horizontal swipe row on mobile, 2x2 grid on desktop */}
-      <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible">
+      {/* Unified Mobile 2x2 KPI Summary Card with Hairline Cross-Dividers */}
+      <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700/80 dark:bg-[#0D131F] sm:hidden">
+        <div className="grid grid-cols-2 divide-x divide-slate-200 border-b border-slate-200 dark:divide-slate-700/80 dark:border-slate-700/80">
+          <button
+            type="button"
+            onClick={() => navigate('/receipts')}
+            className="flex items-center gap-3 p-3.5 text-left transition active:bg-slate-50 dark:active:bg-slate-800/40"
+          >
+            <Coins className="h-6 w-6 shrink-0 text-[#C6A75E] dark:text-[#F5D76E]" strokeWidth={1.7} />
+            <div className="min-w-0">
+              <div className="truncate text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-300">
+                Total Sales
+              </div>
+              {loadingSummary ? (
+                <Skeleton className="mt-1 h-5 w-16" />
+              ) : (
+                <div className="truncate text-lg font-bold leading-tight text-[#0F172A] tabular-nums dark:text-white">
+                  {formatINR(totalSalesPaise, { decimals: totalSalesPaise % 100 === 0 ? 0 : 2 })}
+                </div>
+              )}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/payments')}
+            className="flex items-center gap-3 p-3.5 text-left transition active:bg-slate-50 dark:active:bg-slate-800/40"
+          >
+            <Wallet className="h-6 w-6 shrink-0 text-[#C6A75E] dark:text-[#F5D76E]" strokeWidth={1.7} />
+            <div className="min-w-0">
+              <div className="truncate text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-300">
+                Received Money
+              </div>
+              {loadingSummary ? (
+                <Skeleton className="mt-1 h-5 w-16" />
+              ) : (
+                <div className="truncate text-lg font-bold leading-tight text-[#0F172A] tabular-nums dark:text-white">
+                  {formatINR(totalReceivedPaise, { decimals: totalReceivedPaise % 100 === 0 ? 0 : 2 })}
+                </div>
+              )}
+            </div>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-700/80">
+          <button
+            type="button"
+            onClick={() => navigate('/dues')}
+            className="flex items-center gap-3 p-3.5 text-left transition active:bg-slate-50 dark:active:bg-slate-800/40"
+          >
+            <Hourglass className="h-6 w-6 shrink-0 text-[#C6A75E] dark:text-[#F5D76E]" strokeWidth={1.7} />
+            <div className="min-w-0">
+              <div className="truncate text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-300">
+                Outstanding Dues
+              </div>
+              {loadingSummary ? (
+                <Skeleton className="mt-1 h-5 w-14" />
+              ) : (
+                <div className="truncate text-lg font-bold leading-tight text-[#0F172A] tabular-nums dark:text-white">
+                  {formatINR(totalOutstandingPaise, { decimals: totalOutstandingPaise % 100 === 0 ? 0 : 2 })}
+                </div>
+              )}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/receipts')}
+            className="flex items-center gap-3 p-3.5 text-left transition active:bg-slate-50 dark:active:bg-slate-800/40"
+          >
+            <ReceiptText className="h-6 w-6 shrink-0 text-[#C6A75E] dark:text-[#F5D76E]" strokeWidth={1.7} />
+            <div className="min-w-0">
+              <div className="truncate text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-300">
+                Receipts
+              </div>
+              {loadingSummary ? (
+                <Skeleton className="mt-1 h-5 w-10" />
+              ) : (
+                <div className="text-lg font-bold leading-tight text-[#0F172A] tabular-nums dark:text-white">
+                  {summary?.totalReceipts ?? 0}
+                </div>
+              )}
+            </div>
+          </button>
+        </div>
+      </Card>
+
+      {/* Mobile Revenue Performance Card (Gold + Green bars with value labels above) */}
+      <Card className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700/80 dark:bg-[#0D131F] sm:hidden">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-[#0F172A] dark:text-white">
+            Revenue Performance
+          </h2>
+          <div className="flex gap-0.5 rounded-lg border border-slate-200 p-0.5 dark:border-slate-700/80">
+            {(['monthly', 'daily'] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                onClick={() => setGranularity(g)}
+                className={`rounded-md px-2 py-0.5 text-[10px] font-medium capitalize transition ${
+                  granularity === g
+                    ? 'bg-[#0F172A] text-white dark:bg-[#1E293B] dark:text-[#F5D76E]'
+                    : 'text-slate-500'
+                }`}
+              >
+                {g}
+              </button>
+            ))}
+          </div>
+        </div>
+        {trendChartData.length === 0 ? (
+          <div className="py-8 text-center text-xs text-slate-400">
+            No billing activity in this period.
+          </div>
+        ) : (
+          <>
+            <div className="h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={trendChartData}
+                  barGap={8}
+                  barCategoryGap="24%"
+                  margin={{ top: 22, right: 8, left: -6, bottom: 2 }}
+                >
+                  <CartesianGrid
+                    vertical={false}
+                    stroke="#334155"
+                    strokeOpacity={0.35}
+                    strokeDasharray="3 3"
+                  />
+                  <XAxis
+                    dataKey="label"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: '#94A3B8' }}
+                    dy={4}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={formatCompactINR}
+                    tick={{ fontSize: 10, fill: '#94A3B8' }}
+                    width={46}
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }}
+                    contentStyle={{
+                      backgroundColor: '#0F172A',
+                      border: '1px solid #334155',
+                      borderRadius: '10px',
+                      fontSize: '12px',
+                      color: '#F8FAFC',
+                    }}
+                    formatter={(val: number, name: string) => [
+                      `₹${val.toLocaleString('en-IN')}`,
+                      name,
+                    ]}
+                  />
+                  <Bar
+                    dataKey="Total sales"
+                    fill="#F5D76E"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={48}
+                  >
+                    <LabelList
+                      dataKey="Total sales"
+                      position="top"
+                      className="fill-slate-800 dark:fill-slate-100"
+                      formatter={(v: number) =>
+                        v > 0 ? `₹${v.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : ''
+                      }
+                      style={{ fontSize: 11, fontWeight: 700 }}
+                    />
+                  </Bar>
+                  <Bar
+                    dataKey="Received money"
+                    fill="#6CE07A"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={48}
+                  >
+                    <LabelList
+                      dataKey="Received money"
+                      position="top"
+                      className="fill-slate-800 dark:fill-slate-100"
+                      formatter={(v: number) =>
+                        v > 0 ? `₹${v.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : ''
+                      }
+                      style={{ fontSize: 11, fontWeight: 700 }}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="mt-2 flex items-center justify-center gap-5 text-[11px] text-slate-600 dark:text-slate-300">
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-[3px] bg-[#F5D76E]" />
+                <span>Billed Sales</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-[3px] bg-[#6CE07A]" />
+                <span>Received Money</span>
+              </div>
+            </div>
+          </>
+        )}
+      </Card>
+
+      {/* Mobile Collection Status Card (compact ring + ratio) */}
+      <Card
+        onClick={() => navigate('/dues')}
+        className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700/80 dark:bg-[#0D131F] sm:hidden"
+      >
+        <h2 className="mb-3 text-base font-bold text-[#0F172A] dark:text-white">
+          Collection Status
+        </h2>
+        <div className="flex items-center gap-4">
+          <div className="relative h-[86px] w-[86px] shrink-0 select-none">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart style={{ outline: 'none' }}>
+                <Pie
+                  data={
+                    donutHasData
+                      ? [
+                          { name: 'Received', value: donutCollected, color: '#6CE07A' },
+                          { name: 'Due', value: donutDue, color: '#334155' },
+                        ]
+                      : [{ name: 'No data', value: 1, color: '#334155' }]
+                  }
+                  dataKey="value"
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={30}
+                  outerRadius={40}
+                  startAngle={90}
+                  endAngle={-270}
+                  stroke="none"
+                  isAnimationActive={false}
+                >
+                  {(donutHasData
+                    ? [
+                        { name: 'Received', value: donutCollected, color: '#6CE07A' },
+                        { name: 'Due', value: donutDue, color: '#334155' },
+                      ]
+                    : [{ name: 'No data', value: 1, color: '#334155' }]
+                  ).map((entry) => (
+                    <Cell key={entry.name} fill={entry.color} stroke="none" />
+                  ))}
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <span className="text-sm font-bold text-[#0F172A] tabular-nums dark:text-white">
+                {Math.round(collectionPct)}%
+              </span>
+            </div>
+          </div>
+
+          <span className="h-14 w-px shrink-0 bg-slate-200 dark:bg-slate-700/80" />
+
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-lg font-bold text-[#0F172A] tabular-nums dark:text-white">
+              {formatINR(cohortCollectedPaise, {
+                decimals: cohortCollectedPaise % 100 === 0 ? 0 : 2,
+              })}{' '}
+              <span className="text-slate-400">/</span>{' '}
+              {formatINR(cohortCollectedPaise + cohortOutstandingPaise, {
+                decimals: (cohortCollectedPaise + cohortOutstandingPaise) % 100 === 0 ? 0 : 2,
+              })}
+            </div>
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <span>{summary?.paidReceiptsCount ?? 0} Paid</span>
+              <span>{summary?.partiallyPaidReceiptsCount ?? 0} Partial</span>
+              <span>{summary?.unpaidReceiptsCount ?? 0} Unpaid</span>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Mobile Recent Receipts Card (exact reference style) */}
+      <Card className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700/80 dark:bg-[#0D131F] sm:hidden">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ReceiptText className="h-5 w-5 text-[#C6A75E] dark:text-[#F5D76E]" />
+            <h2 className="text-base font-bold text-[#0F172A] dark:text-white">
+              Recent Receipts
+            </h2>
+          </div>
+          <Link to="/receipts" className="text-xs font-medium text-[#C6A75E] dark:text-[#F5D76E]">
+            View all
+          </Link>
+        </div>
+
+        <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700/80">
+          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3.5 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-700/80 dark:bg-slate-800/40 dark:text-slate-300">
+            <span>Receipt</span>
+            <span>Amount</span>
+          </div>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {(recent?.recentReceipts ?? []).length === 0 ? (
+              <div className="px-3.5 py-6 text-center text-xs text-slate-400">
+                No finalized receipts yet.
+              </div>
+            ) : (
+              recent.recentReceipts.slice(0, 5).map((r: any) => (
+                <div
+                  key={r.id}
+                  onClick={() => navigate('/receipts')}
+                  className="flex cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 active:bg-slate-50 dark:active:bg-slate-800/40"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-[#0F172A] dark:text-white">
+                      {r.receiptNumber}
+                    </div>
+                    <div className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                      {r.customerName}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <StatusBadge status={r.paymentStatus} />
+                    <span className="text-sm font-bold text-[#0F172A] tabular-nums dark:text-white">
+                      {formatINR(r.grandTotalInPaise, {
+                        decimals: r.grandTotalInPaise % 100 === 0 ? 0 : 2,
+                      })}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+        <div className="mt-2.5 text-[11px] text-slate-500 dark:text-slate-400">
+          {summary?.totalReceipts ?? 0} receipt{(summary?.totalReceipts ?? 0) === 1 ? '' : 's'} recorded
+        </div>
+      </Card>
+
+      {/* Desktop Primary 2x2 KPI Grid */}
+      <div className="hidden sm:grid sm:grid-cols-2 sm:gap-4">
         <Card
           onClick={() => navigate('/receipts')}
           className="min-w-[116px] shrink-0 snap-start cursor-pointer rounded-xl border border-slate-200 bg-white p-2.5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-[#0D111A] dark:hover:border-slate-700 sm:min-w-0 sm:rounded-2xl sm:p-5"
@@ -323,8 +707,8 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      {/* Sales and collections — Grouped Bar Chart */}
-      <section className="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800/80">
+      {/* Sales and collections — Grouped Bar Chart (desktop) */}
+      <section className="hidden space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800/80 sm:block">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-[#0F172A] dark:text-white">
@@ -433,8 +817,8 @@ export function DashboardPage() {
         </Card>
       </section>
 
-      {/* Payment overview — Donut with center % + right legend */}
-      <section className="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800/80">
+      {/* Payment overview — Donut with center % + right legend (desktop) */}
+      <section className="hidden space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800/80 sm:block">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-[#0F172A] dark:text-white">
             Payment overview
@@ -652,7 +1036,7 @@ export function DashboardPage() {
 
       {/* Payment Method Breakdown + Recent Receipts + Top Debtors */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0D111A] xl:col-span-2">
+        <Card className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0D111A] sm:block xl:col-span-2">
           <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
             <h3 className="text-sm font-semibold text-[#0F172A] dark:text-white">
               Recent Receipts
