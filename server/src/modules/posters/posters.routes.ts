@@ -5,7 +5,7 @@ import { getOrCreateShopSettings } from '../settings/settings.routes.js';
 import { renderPosterPdf } from '../../services/posterPdf.service.js';
 
 const posterPdfSchema = z.object({
-  theme: z.enum(['royal-gold', 'alert-red', 'clean-mono']).default('royal-gold'),
+  theme: z.enum(['royal-gold', 'emerald-gold', 'alert-red', 'clean-mono']).default('royal-gold'),
   paperSize: z.enum(['A4', 'A5']).default('A4'),
   badgeText: z.string().trim().min(1).max(40).default('IMPORTANT NOTICE'),
   headline: z.string().trim().min(2).max(120),

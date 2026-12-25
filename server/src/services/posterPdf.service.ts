@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 
-export type PosterTheme = 'royal-gold' | 'alert-red' | 'clean-mono';
+export type PosterTheme = 'royal-gold' | 'emerald-gold' | 'alert-red' | 'clean-mono';
 export type PosterPaperSize = 'A4' | 'A5';
 
 export interface PosterDetailRow {
@@ -28,6 +28,7 @@ export interface PosterPdfPayload {
 const THEME_PALETTES: Record<
   PosterTheme,
   {
+    pageTint: string;
     headerBg: string;
     headerText: string;
     headerSubText: string;
@@ -44,31 +45,55 @@ const THEME_PALETTES: Record<
     bodyText: string;
     mutedText: string;
     footerBg: string;
+    rowAltBg: string;
   }
 > = {
   'royal-gold': {
-    headerBg: '#0F172A',
+    pageTint: '#FFFCF4',
+    headerBg: '#0B1324',
     headerText: '#FFFFFF',
-    headerSubText: '#E5C365',
+    headerSubText: '#E8C96D',
     accent: '#C6A75E',
     borderOuter: '#0F172A',
     borderInner: '#C6A75E',
     badgeBg: '#C6A75E',
     badgeText: '#0F172A',
-    highlightBg: '#FDF8EB',
+    highlightBg: '#FDF6E3',
     highlightBorder: '#C6A75E',
     highlightText: '#0F172A',
     tableHeaderBg: '#0F172A',
-    tableHeaderText: '#FFFFFF',
+    tableHeaderText: '#F5D76E',
     bodyText: '#1E293B',
-    mutedText: '#475569',
-    footerBg: '#F8FAFC',
+    mutedText: '#64748B',
+    footerBg: '#F8F4E8',
+    rowAltBg: '#FBF8EE',
+  },
+  'emerald-gold': {
+    pageTint: '#F6FBF8',
+    headerBg: '#064E3B',
+    headerText: '#FFFFFF',
+    headerSubText: '#F5D76E',
+    accent: '#C6A75E',
+    borderOuter: '#064E3B',
+    borderInner: '#C6A75E',
+    badgeBg: '#C6A75E',
+    badgeText: '#064E3B',
+    highlightBg: '#ECFDF5',
+    highlightBorder: '#059669',
+    highlightText: '#064E3B',
+    tableHeaderBg: '#064E3B',
+    tableHeaderText: '#F5D76E',
+    bodyText: '#1F2937',
+    mutedText: '#4B5563',
+    footerBg: '#EDF7F2',
+    rowAltBg: '#F0FAF5',
   },
   'alert-red': {
-    headerBg: '#991B1B',
+    pageTint: '#FFFBFB',
+    headerBg: '#7F1D1D',
     headerText: '#FFFFFF',
-    headerSubText: '#FEE2E2',
-    accent: '#B91C1C',
+    headerSubText: '#FECACA',
+    accent: '#DC2626',
     borderOuter: '#7F1D1D',
     borderInner: '#DC2626',
     badgeBg: '#B91C1C',
@@ -80,15 +105,17 @@ const THEME_PALETTES: Record<
     tableHeaderText: '#FFFFFF',
     bodyText: '#1F2937',
     mutedText: '#4B5563',
-    footerBg: '#F9FAFB',
+    footerBg: '#FEF2F2',
+    rowAltBg: '#FFF5F5',
   },
   'clean-mono': {
+    pageTint: '#FFFFFF',
     headerBg: '#FFFFFF',
     headerText: '#000000',
-    headerSubText: '#222222',
+    headerSubText: '#333333',
     accent: '#000000',
     borderOuter: '#000000',
-    borderInner: '#555555',
+    borderInner: '#444444',
     badgeBg: '#000000',
     badgeText: '#FFFFFF',
     highlightBg: '#F3F4F6',
@@ -99,12 +126,12 @@ const THEME_PALETTES: Record<
     bodyText: '#111111',
     mutedText: '#374151',
     footerBg: '#F3F4F6',
+    rowAltBg: '#F9FAFB',
   },
 };
 
 function sanitizePdfText(raw: string | undefined): string {
   if (!raw) return '';
-  // Standard PDF Helvetica lacks U+20B9 (₹) and arrow glyphs; normalize cleanly so nothing renders as boxes.
   return raw
     .replace(/₹/g, 'Rs. ')
     .replace(/→/g, 'to')
@@ -135,6 +162,32 @@ function collectPdfBuffer(doc: PDFKit.PDFDocument): Promise<Buffer> {
   });
 }
 
+function drawCornerOrnament(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+  size: number,
+  color: string,
+): void {
+  doc.save().lineWidth(1.4).strokeColor(color);
+  doc.moveTo(x, y + dy * size).lineTo(x + dx * size, y + dy * size).lineTo(x + dx * size, y).stroke();
+  // Small corner diamond dot
+  const cx = x + dx * (size * 0.42);
+  const cy = y + dy * (size * 0.42);
+  const d = size * 0.22;
+  doc
+    .fillColor(color)
+    .moveTo(cx, cy - d)
+    .lineTo(cx + d, cy)
+    .lineTo(cx, cy + d)
+    .lineTo(cx - d, cy)
+    .closePath()
+    .fill();
+  doc.restore();
+}
+
 export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer> {
   const isA5 = payload.paperSize === 'A5';
   const pageW = isA5 ? 419.53 : 595.28;
@@ -142,9 +195,9 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
   const scale = isA5 ? 0.72 : 1;
 
   const palette = THEME_PALETTES[payload.theme] ?? THEME_PALETTES['royal-gold'];
-  const outerPad = Math.round(22 * scale);
-  const innerPad = Math.round(28 * scale);
-  const contentX = outerPad + Math.round(28 * scale);
+  const outerPad = Math.round(18 * scale);
+  const innerPad = Math.round(25 * scale);
+  const contentX = outerPad + Math.round(34 * scale);
   const contentW = pageW - contentX * 2;
 
   const doc = new PDFDocument({
@@ -157,17 +210,20 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
     },
   });
 
-  // White full-page canvas
+  // Outer white sheet + warm inner canvas tint
   doc.rect(0, 0, pageW, pageH).fill('#FFFFFF');
+  doc
+    .rect(innerPad, innerPad, pageW - innerPad * 2, pageH - innerPad * 2)
+    .fill(palette.pageTint);
 
   // Ornamental double border frame
   doc
     .save()
-    .lineWidth(payload.theme === 'clean-mono' ? 2.5 * scale : 3 * scale)
+    .lineWidth(payload.theme === 'clean-mono' ? 2.5 * scale : 3.2 * scale)
     .strokeColor(palette.borderOuter)
     .rect(outerPad, outerPad, pageW - outerPad * 2, pageH - outerPad * 2)
     .stroke()
-    .lineWidth(1 * scale)
+    .lineWidth(1.2 * scale)
     .strokeColor(palette.borderInner)
     .rect(innerPad, innerPad, pageW - innerPad * 2, pageH - innerPad * 2)
     .stroke()
@@ -175,15 +231,13 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
 
   // Header Banner
   const headerTop = innerPad;
-  const headerH = Math.round(138 * scale);
-  doc
-    .rect(innerPad, headerTop, pageW - innerPad * 2, headerH)
-    .fill(palette.headerBg);
+  const headerH = Math.round(152 * scale);
+  doc.rect(innerPad, headerTop, pageW - innerPad * 2, headerH).fill(palette.headerBg);
 
   if (payload.theme === 'clean-mono') {
     doc
       .save()
-      .lineWidth(1.5 * scale)
+      .lineWidth(2 * scale)
       .strokeColor('#000000')
       .moveTo(innerPad, headerTop + headerH)
       .lineTo(pageW - innerPad, headerTop + headerH)
@@ -191,38 +245,51 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
       .restore();
   } else {
     doc
-      .rect(innerPad, headerTop + headerH - 4 * scale, pageW - innerPad * 2, 4 * scale)
+      .rect(innerPad, headerTop + headerH - 5 * scale, pageW - innerPad * 2, 5 * scale)
       .fill(palette.accent);
+    doc
+      .save()
+      .lineWidth(0.75 * scale)
+      .strokeColor(palette.accent)
+      .moveTo(innerPad, headerTop + headerH - 9 * scale)
+      .lineTo(pageW - innerPad, headerTop + headerH - 9 * scale)
+      .stroke()
+      .restore();
   }
 
-  let curY = headerTop + Math.round(14 * scale);
+  let curY = headerTop + Math.round(16 * scale);
 
-  // Logo inside a crisp white rounded plaque when banner is dark
+  // Framed crest logo plaque
   const logoBuf = decodeLogoBuffer(payload.logoDataUrl);
   if (logoBuf) {
     try {
-      const boxW = Math.round(78 * scale);
-      const boxH = Math.round(48 * scale);
+      const boxW = Math.round(86 * scale);
+      const boxH = Math.round(52 * scale);
       const boxX = (pageW - boxW) / 2;
       if (payload.theme !== 'clean-mono') {
-        doc.roundedRect(boxX, curY, boxW, boxH, 6 * scale).fill('#FFFFFF');
+        doc
+          .save()
+          .roundedRect(boxX, curY, boxW, boxH, 7 * scale)
+          .fillAndStroke('#FFFFFF', palette.accent)
+          .lineWidth(1.5 * scale)
+          .restore();
       }
       doc.image(logoBuf, boxX + 6 * scale, curY + 4 * scale, {
         fit: [boxW - 12 * scale, boxH - 8 * scale],
         align: 'center',
         valign: 'center',
       });
-      curY += boxH + Math.round(10 * scale);
+      curY += boxH + Math.round(12 * scale);
     } catch {
-      curY += Math.round(12 * scale);
+      curY += Math.round(14 * scale);
     }
   } else {
-    curY += Math.round(20 * scale);
+    curY += Math.round(22 * scale);
   }
 
   doc
-    .font('Helvetica-Bold')
-    .fontSize(Math.round(16 * scale))
+    .font('Times-Bold')
+    .fontSize(Math.round(18 * scale))
     .fillColor(palette.headerText)
     .text(sanitizePdfText(payload.shopName).toUpperCase(), contentX, curY, {
       width: contentW,
@@ -243,13 +310,23 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
       });
   }
 
-  // Body area starts cleanly below banner
-  let y = headerTop + headerH + Math.round(26 * scale);
+  // Ornamental corner accents inside body region
+  const bodyTop = headerTop + headerH;
+  const footerH = Math.round(88 * scale);
+  const footerTop = pageH - innerPad - footerH;
+  const cornerSize = Math.round(18 * scale);
+  const cPad = Math.round(10 * scale);
+  drawCornerOrnament(doc, innerPad + cPad, bodyTop + cPad, 1, 1, cornerSize, palette.accent);
+  drawCornerOrnament(doc, pageW - innerPad - cPad, bodyTop + cPad, -1, 1, cornerSize, palette.accent);
+  drawCornerOrnament(doc, innerPad + cPad, footerTop - cPad, 1, -1, cornerSize, palette.accent);
+  drawCornerOrnament(doc, pageW - innerPad - cPad, footerTop - cPad, -1, -1, cornerSize, palette.accent);
+
+  let y = bodyTop + Math.round(28 * scale);
 
   // Category Pill Badge
   const badgeText = sanitizePdfText(payload.badgeText || 'NOTICE').toUpperCase();
-  doc.font('Helvetica-Bold').fontSize(Math.round(10.5 * scale));
-  const pillW = Math.min(contentW, doc.widthOfString(badgeText) + Math.round(36 * scale));
+  doc.font('Helvetica-Bold').fontSize(Math.round(10 * scale));
+  const pillW = Math.min(contentW, doc.widthOfString(badgeText) + Math.round(42 * scale));
   const pillH = Math.round(26 * scale);
   const pillX = (pageW - pillW) / 2;
   doc.roundedRect(pillX, y, pillW, pillH, pillH / 2).fill(palette.badgeBg);
@@ -259,14 +336,14 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
       width: pillW,
       align: 'center',
     });
-  y += pillH + Math.round(22 * scale);
+  y += pillH + Math.round(20 * scale);
 
-  // Hero Headline (auto-scaled so long titles fit cleanly)
+  // Hero Serif Headline (luxury print aesthetic)
   const cleanHeadline = sanitizePdfText(payload.headline.trim() || 'Important Notice');
   const headlineSize =
-    cleanHeadline.length > 55 ? 20 : cleanHeadline.length > 35 ? 24 : 28;
+    cleanHeadline.length > 55 ? 21 : cleanHeadline.length > 35 ? 26 : 30;
   doc
-    .font('Helvetica-Bold')
+    .font('Times-Bold')
     .fontSize(Math.round(headlineSize * scale))
     .fillColor(palette.borderOuter)
     .text(cleanHeadline, contentX, y, {
@@ -274,28 +351,45 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
       align: 'center',
       lineGap: 4 * scale,
     });
-  y = doc.y + Math.round(14 * scale);
+  y = doc.y + Math.round(12 * scale);
 
-  // Subtle decorative accent rule under headline
-  const ruleW = Math.round(120 * scale);
+  // Ornamental Diamond Divider: ──── ◆ ────
+  const midX = pageW / 2;
+  const halfLine = Math.round(68 * scale);
+  const dSize = Math.round(5 * scale);
   doc
-    .rect((pageW - ruleW) / 2, y, ruleW, Math.max(2, 3 * scale))
-    .fill(palette.accent);
-  y += Math.round(22 * scale);
+    .save()
+    .lineWidth(1.2 * scale)
+    .strokeColor(palette.accent)
+    .moveTo(midX - halfLine, y)
+    .lineTo(midX - dSize - 6 * scale, y)
+    .stroke()
+    .moveTo(midX + dSize + 6 * scale, y)
+    .lineTo(midX + halfLine, y)
+    .stroke()
+    .fillColor(palette.accent)
+    .moveTo(midX, y - dSize)
+    .lineTo(midX + dSize, y)
+    .lineTo(midX, y + dSize)
+    .lineTo(midX - dSize, y)
+    .closePath()
+    .fill()
+    .restore();
+  y += Math.round(20 * scale);
 
-  // Optional Highlight Date / Effective Banner
+  // Highlight Date / Effective Banner
   if (payload.highlightDate && payload.highlightDate.trim()) {
     const dateText = sanitizePdfText(payload.highlightDate.trim());
     const boxH = Math.round(44 * scale);
     doc
       .save()
-      .roundedRect(contentX, y, contentW, boxH, 6 * scale)
+      .roundedRect(contentX, y, contentW, boxH, 7 * scale)
       .fillAndStroke(palette.highlightBg, palette.highlightBorder)
-      .lineWidth(1.5 * scale)
+      .lineWidth(1.6 * scale)
       .restore();
     doc
       .font('Helvetica-Bold')
-      .fontSize(Math.round(13.5 * scale))
+      .fontSize(Math.round(13 * scale))
       .fillColor(palette.highlightText)
       .text(dateText, contentX + 12 * scale, y + Math.round(14 * scale), {
         width: contentW - 24 * scale,
@@ -304,7 +398,7 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
     y += boxH + Math.round(22 * scale);
   }
 
-  // Main Body Message
+  // Body Message
   if (payload.bodyText.trim()) {
     doc
       .font('Helvetica')
@@ -318,45 +412,48 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
     y = doc.y + Math.round(24 * scale);
   }
 
-  // Optional Structured Rate / Info Table
+  // Rate / Detail Table
   const validRows = (payload.rows ?? []).filter(
     (r) => r.label.trim() && r.newValue.trim(),
   );
-  const footerH = Math.round(86 * scale);
-  const maxContentY = pageH - innerPad - footerH - Math.round(16 * scale);
+  const maxContentY = footerTop - Math.round(22 * scale);
 
   if (validRows.length > 0 && y + Math.round(52 * scale) < maxContentY) {
     if (payload.tableHeading?.trim()) {
       doc
         .font('Helvetica-Bold')
-        .fontSize(Math.round(11 * scale))
+        .fontSize(Math.round(10.5 * scale))
         .fillColor(palette.borderOuter)
         .text(sanitizePdfText(payload.tableHeading.trim()).toUpperCase(), contentX, y, {
           width: contentW,
           align: 'center',
+          characterSpacing: 1.5,
         });
       y = doc.y + Math.round(10 * scale);
     }
 
     const hasPrevCol = validRows.some((r) => Boolean(r.previousValue?.trim()));
-    const rowH = Math.round(30 * scale);
-    const headerRowH = Math.round(28 * scale);
+    const rowH = Math.round(32 * scale);
+    const headerRowH = Math.round(30 * scale);
 
-    doc.rect(contentX, y, contentW, headerRowH).fill(palette.tableHeaderBg);
-    doc.font('Helvetica-Bold').fontSize(Math.round(10.5 * scale)).fillColor(palette.tableHeaderText);
+    doc.roundedRect(contentX, y, contentW, headerRowH, 4 * scale).fill(palette.tableHeaderBg);
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(Math.round(10 * scale))
+      .fillColor(palette.tableHeaderText);
 
     if (hasPrevCol) {
-      const col1W = contentW * 0.5;
-      const col2W = contentW * 0.25;
-      const col3W = contentW * 0.25;
-      doc.text('ITEM / SERVICE', contentX + 12 * scale, y + Math.round(8.5 * scale), { width: col1W - 12 * scale });
-      doc.text('OLD RATE', contentX + col1W, y + Math.round(8.5 * scale), { width: col2W, align: 'center' });
-      doc.text('NEW RATE', contentX + col1W + col2W, y + Math.round(8.5 * scale), { width: col3W - 12 * scale, align: 'right' });
+      const col1W = contentW * 0.48;
+      const col2W = contentW * 0.26;
+      const col3W = contentW * 0.26;
+      doc.text('ITEM / SERVICE', contentX + 14 * scale, y + Math.round(9.5 * scale), { width: col1W - 14 * scale });
+      doc.text('OLD RATE', contentX + col1W, y + Math.round(9.5 * scale), { width: col2W, align: 'center' });
+      doc.text('NEW RATE', contentX + col1W + col2W, y + Math.round(9.5 * scale), { width: col3W - 14 * scale, align: 'right' });
     } else {
-      const col1W = contentW * 0.6;
-      const col2W = contentW * 0.4;
-      doc.text('DETAIL', contentX + 12 * scale, y + Math.round(8.5 * scale), { width: col1W - 12 * scale });
-      doc.text('INFORMATION', contentX + col1W, y + Math.round(8.5 * scale), { width: col2W - 12 * scale, align: 'right' });
+      const col1W = contentW * 0.52;
+      const col2W = contentW * 0.48;
+      doc.text('DETAIL', contentX + 14 * scale, y + Math.round(9.5 * scale), { width: col1W - 14 * scale });
+      doc.text('INFORMATION', contentX + col1W, y + Math.round(9.5 * scale), { width: col2W - 14 * scale, align: 'right' });
     }
     y += headerRowH;
 
@@ -364,59 +461,58 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
       if (y + rowH > maxContentY) return;
       doc
         .rect(contentX, y, contentW, rowH)
-        .fill(idx % 2 === 0 ? '#FFFFFF' : palette.footerBg);
+        .fill(idx % 2 === 0 ? '#FFFFFF' : palette.rowAltBg);
       doc
         .save()
-        .lineWidth(0.5)
+        .lineWidth(0.6)
         .strokeColor('#CBD5E1')
         .rect(contentX, y, contentW, rowH)
         .stroke()
         .restore();
 
-      const textY = y + Math.round(9 * scale);
+      const textY = y + Math.round(10 * scale);
       if (hasPrevCol) {
-        const col1W = contentW * 0.5;
-        const col2W = contentW * 0.25;
-        const col3W = contentW * 0.25;
+        const col1W = contentW * 0.48;
+        const col2W = contentW * 0.26;
+        const col3W = contentW * 0.26;
         doc
           .font('Helvetica-Bold')
           .fontSize(Math.round(11 * scale))
           .fillColor(palette.bodyText)
-          .text(sanitizePdfText(row.label), contentX + 12 * scale, textY, { width: col1W - 16 * scale, ellipsis: true });
+          .text(sanitizePdfText(row.label), contentX + 14 * scale, textY, { width: col1W - 16 * scale, ellipsis: true });
         doc
           .font('Helvetica')
           .fontSize(Math.round(11 * scale))
           .fillColor(palette.mutedText)
-          .text(sanitizePdfText(row.previousValue || '-'), contentX + col1W, textY, { width: col2W, align: 'center' });
+          .text(sanitizePdfText(row.previousValue || '-'), contentX + col1W, textY, { width: col2W, align: 'center', strike: Boolean(row.previousValue?.trim()) });
         doc
           .font('Helvetica-Bold')
           .fontSize(Math.round(11.5 * scale))
           .fillColor(palette.accent)
-          .text(sanitizePdfText(row.newValue), contentX + col1W + col2W, textY, { width: col3W - 12 * scale, align: 'right' });
+          .text(sanitizePdfText(row.newValue), contentX + col1W + col2W, textY, { width: col3W - 14 * scale, align: 'right' });
       } else {
-        const col1W = contentW * 0.6;
-        const col2W = contentW * 0.4;
+        const col1W = contentW * 0.52;
+        const col2W = contentW * 0.48;
         doc
           .font('Helvetica-Bold')
           .fontSize(Math.round(11 * scale))
           .fillColor(palette.bodyText)
-          .text(sanitizePdfText(row.label), contentX + 12 * scale, textY, { width: col1W - 16 * scale, ellipsis: true });
+          .text(sanitizePdfText(row.label), contentX + 14 * scale, textY, { width: col1W - 16 * scale, ellipsis: true });
         doc
           .font('Helvetica-Bold')
           .fontSize(Math.round(11 * scale))
           .fillColor(palette.accent)
-          .text(sanitizePdfText(row.newValue), contentX + col1W, textY, { width: col2W - 12 * scale, align: 'right' });
+          .text(sanitizePdfText(row.newValue), contentX + col1W, textY, { width: col2W - 14 * scale, align: 'right' });
       }
       y += rowH;
     });
   }
 
-  // Footer Bar anchored cleanly at bottom inside inner border
-  const footerTop = pageH - innerPad - footerH;
+  // Ornamental Footer Bar
   doc.rect(innerPad + 0.5, footerTop, pageW - (innerPad + 0.5) * 2, footerH - 0.5).fill(palette.footerBg);
   doc
     .save()
-    .lineWidth(1.5 * scale)
+    .lineWidth(2 * scale)
     .strokeColor(palette.accent)
     .moveTo(innerPad, footerTop)
     .lineTo(pageW - innerPad, footerTop)
@@ -427,8 +523,8 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
     sanitizePdfText(payload.footerNote?.trim()) ||
     'Thank you for your continued trust and cooperation.';
   doc
-    .font('Helvetica-BoldOblique')
-    .fontSize(Math.round(10.5 * scale))
+    .font('Times-BoldItalic')
+    .fontSize(Math.round(12 * scale))
     .fillColor(palette.borderOuter)
     .text(footerNote, contentX, footerTop + Math.round(16 * scale), {
       width: contentW,
@@ -451,11 +547,12 @@ export async function renderPosterPdf(payload: PosterPdfPayload): Promise<Buffer
 
   doc
     .font('Helvetica-Bold')
-    .fontSize(Math.round(9 * scale))
+    .fontSize(Math.round(9.5 * scale))
     .fillColor(palette.borderOuter)
-    .text(sanitizePdfText(payload.shopName), contentX, pageH - innerPad - Math.round(18 * scale), {
+    .text(sanitizePdfText(payload.shopName).toUpperCase(), contentX, pageH - innerPad - Math.round(19 * scale), {
       width: contentW,
       align: 'center',
+      characterSpacing: 1,
     });
 
   return collectPdfBuffer(doc);
