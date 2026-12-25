@@ -1,12 +1,53 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
+import { KeyRound, LogOut, Monitor, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatDisplayDateTime } from '@shree-ram/shared';
 import { useAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/utils';
 import { Badge, Button, Card, Input, Label, PageHeader } from '@/components/ui';
+
+function parseDeviceLabel(uaRaw?: string): { label: string; isMobile: boolean } {
+  const ua = uaRaw || '';
+  const isAndroid = /Android/i.test(ua);
+  const isIPhone = /iPhone/i.test(ua);
+  const isIPad = /iPad/i.test(ua);
+  const isWindows = /Windows/i.test(ua);
+  const isMac = /Macintosh|Mac OS X/i.test(ua) && !isIPhone && !isIPad;
+  const isLinux = /Linux/i.test(ua) && !isAndroid;
+
+  const isMobile = isAndroid || isIPhone || isIPad || /Mobile/i.test(ua);
+
+  const device = isIPhone
+    ? 'iPhone'
+    : isIPad
+      ? 'iPad'
+      : isAndroid
+        ? 'Android Phone'
+        : isWindows
+          ? 'Windows PC'
+          : isMac
+            ? 'Mac'
+            : isLinux
+              ? 'Linux PC'
+              : isMobile
+                ? 'Mobile Device'
+                : 'Desktop Device';
+
+  const browser = /Edg\//i.test(ua)
+    ? 'Edge'
+    : /OPR\//i.test(ua)
+      ? 'Opera'
+      : /Firefox\//i.test(ua)
+        ? 'Firefox'
+        : /Chrome\//i.test(ua)
+          ? 'Chrome'
+          : /Safari\//i.test(ua)
+            ? 'Safari'
+            : 'Browser';
+
+  return { label: `${device} · ${browser}`, isMobile };
+}
 
 export function ProfileSecurityPage({ securityTab = false }: { securityTab?: boolean }) {
   const { user, isOwner, logout, refreshProfile } = useAuth();
@@ -192,28 +233,41 @@ export function ProfileSecurityPage({ securityTab = false }: { securityTab?: boo
           </Button>
         </div>
         <div className="space-y-2 text-xs">
-          {sessions.map((s) => (
-            <div key={s.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-              <div>
-                <div className="font-medium">
-                  {s.userAgent || 'Browser Session'}{' '}
-                  {s.isCurrent && <Badge variant="gold" className="ml-1">Current</Badge>}
+          {sessions.map((s) => {
+            const dev = parseDeviceLabel(s.userAgent);
+            const DeviceIcon = dev.isMobile ? Smartphone : Monitor;
+            return (
+              <div
+                key={s.id}
+                className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-[#C6A75E]">
+                    <DeviceIcon className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
+                      <span>{dev.label}</span>
+                      {s.isCurrent && <Badge variant="gold">Current</Badge>}
+                    </div>
+                    <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                      Logged in as <strong className="font-medium text-slate-700 dark:text-slate-200">{user?.name || user?.username}</strong> ({user?.role})
+                    </div>
+                  </div>
                 </div>
-                <div className="text-[11px] text-slate-500">
-                  IP: {s.ipAddress || '—'} · Last active {formatDisplayDateTime(s.lastUsedAt)}
-                </div>
+                {!s.isCurrent && (
+                  <button
+                    type="button"
+                    title="Sign out this device"
+                    onClick={() => void revokeSession(s.id)}
+                    className="shrink-0 rounded p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
               </div>
-              {!s.isCurrent && (
-                <button
-                  type="button"
-                  onClick={() => void revokeSession(s.id)}
-                  className="rounded p-1.5 text-red-500 hover:bg-red-50"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       </Card>
     </div>
