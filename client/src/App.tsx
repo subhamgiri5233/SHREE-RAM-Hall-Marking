@@ -34,10 +34,30 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] dark:bg-[#0B1120]">
-        <div className="flex flex-col items-center gap-3">
-          <img src="/branding/sr-mark.svg" alt="SR" className="h-12 w-12 animate-pulse rounded-xl" />
-          <p className="text-xs font-medium text-slate-500">Loading SHREE RAM HALL MARKING...</p>
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#070B14]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute h-72 w-72 rounded-full bg-[#C6A75E]/15 blur-[90px]"
+        />
+        <div className="relative z-10 flex flex-col items-center gap-4 px-6 text-center">
+          <img
+            src="/branding/sr-mark.png"
+            alt="SREE RAM"
+            width={88}
+            height={88}
+            className="h-[88px] w-[88px] rounded-[20px] shadow-2xl shadow-black/60"
+          />
+          <div>
+            <div className="font-serif text-lg font-bold tracking-[0.14em] text-white">
+              SREE RAM
+            </div>
+            <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#DFC16E]">
+              Assay &amp; Hallmarking Centre
+            </div>
+          </div>
+          <div className="h-1 w-32 overflow-hidden rounded-full bg-slate-800">
+            <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-[#A8863C] via-[#F5D76E] to-[#A8863C]" />
+          </div>
         </div>
       </div>
     );

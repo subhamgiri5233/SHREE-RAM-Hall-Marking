@@ -116,7 +116,7 @@ export function LoginPage() {
 
         {/* Subtle Oversized SR Watermark */}
         <img
-          src="/branding/sr-mark.svg"
+          src="/branding/sr-mark.png"
           alt=""
           aria-hidden="true"
           className="pointer-events-none absolute -right-24 top-1/2 h-[420px] w-[420px] -translate-y-1/2 rounded-full opacity-[0.035] grayscale select-none"
@@ -125,7 +125,7 @@ export function LoginPage() {
         {/* Top Crest Header */}
         <div className="relative z-10 flex items-center gap-3.5">
           <div className="rounded-xl p-0.5 ring-1 ring-[#C6A75E]/60 shadow-lg shadow-black/40">
-            <img src="/branding/sr-mark.svg" alt="SR Logo" className="h-12 w-12 rounded-[10px]" />
+            <img src="/branding/sr-mark.png" alt="SR Logo" className="h-12 w-12 rounded-[10px]" />
           </div>
           <div>
             <div className="font-serif text-xl font-bold tracking-[0.12em] text-white">
@@ -219,7 +219,7 @@ export function LoginPage() {
               <div className="mb-6 flex flex-col items-center text-center">
                 <div className="mb-3 rounded-xl p-0.5 ring-1 ring-[#C6A75E]/60 lg:hidden">
                   <img
-                    src="/branding/sr-mark.svg"
+                    src="/branding/sr-mark.png"
                     alt="SR Logo"
                     className="h-14 w-14 rounded-[10px]"
                   />

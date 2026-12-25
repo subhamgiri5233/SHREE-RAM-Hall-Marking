@@ -106,7 +106,7 @@ export function AppLayout() {
       {/* Brand header */}
       <div className="flex h-16 items-center justify-between border-b border-slate-800 px-3">
         <Link to="/" className="flex items-center gap-2.5 overflow-hidden">
-          <img src="/branding/sr-mark.svg" alt="SR" className="h-9 w-9 shrink-0 rounded-lg" />
+          <img src="/branding/sr-mark.png" alt="SR" className="h-9 w-9 shrink-0 rounded-lg" />
           {!collapsed && (
             <div className="min-w-0">
               <div className="truncate font-serif text-sm font-bold tracking-wide text-white">
@@ -239,7 +239,7 @@ export function AppLayout() {
             </button>
             <Link to="/" className="flex min-w-0 items-center gap-2.5 sm:hidden">
               <img
-                src="/branding/sr-mark.svg"
+                src="/branding/sr-mark.png"
                 alt="SR"
                 className="h-8 w-8 shrink-0 rounded-lg border border-[#C6A75E]/60"
               />
