@@ -34,31 +34,11 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) {
     return (
-      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#070B14]">
+      <div className="flex min-h-screen items-center justify-center bg-[#070B14]">
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute h-72 w-72 rounded-full bg-[#C6A75E]/15 blur-[90px]"
+          className="h-7 w-7 animate-spin rounded-full border-2 border-slate-700 border-t-[#DFC16E]"
+          aria-label="Loading"
         />
-        <div className="relative z-10 flex flex-col items-center gap-4 px-6 text-center">
-          <img
-            src="/branding/sr-mark.png"
-            alt="SREE RAM"
-            width={88}
-            height={88}
-            className="h-[88px] w-[88px] rounded-[20px] shadow-2xl shadow-black/60"
-          />
-          <div>
-            <div className="font-serif text-lg font-bold tracking-[0.14em] text-white">
-              SREE RAM
-            </div>
-            <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#DFC16E]">
-              Assay &amp; Hallmarking Centre
-            </div>
-          </div>
-          <div className="h-1 w-32 overflow-hidden rounded-full bg-slate-800">
-            <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-[#A8863C] via-[#F5D76E] to-[#A8863C]" />
-          </div>
-        </div>
       </div>
     );
   }
