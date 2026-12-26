@@ -264,15 +264,12 @@ export function LoginPage() {
             <span>
               © {new Date().getFullYear()} SREE RAM ASSAY AND HALLMARKING CENTRE. All rights reserved.
             </span>
-            <span className="sr-login-footer-sep" aria-hidden="true">
-              |
-            </span>
-            <span className="sr-login-credit">
-              Developed by <span className="sr-login-credit-name">Subham</span>
-            </span>
           </div>
           <span className="sr-login-footer-line sr-login-footer-line--right" aria-hidden="true" />
         </footer>
+        <div className="sr-login-credit">
+          Developed by <span className="sr-login-credit-name">Subham</span>
+        </div>
       </div>
 
       {/* Staff Login Popup Modal (hidden by default) */}

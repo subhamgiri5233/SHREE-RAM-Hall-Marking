@@ -409,18 +409,20 @@
 }
 
 .sr-login-credit {
-  font-size: 0.7rem;
-  letter-spacing: 0.04em;
-  color: rgba(248, 240, 226, 0.68);
-  white-space: nowrap;
+  margin-top: 0.45rem;
+  text-align: center;
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+  color: rgba(248, 240, 226, 0.62);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
 }
 
 .sr-login-credit-name {
   font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
   font-style: italic;
   font-weight: 600;
-  font-size: 0.76rem;
-  letter-spacing: 0.05em;
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
   color: #e8c670;
 }
 
