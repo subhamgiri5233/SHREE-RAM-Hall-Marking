@@ -202,9 +202,7 @@ export function LoginPage() {
       <main className="sr-login-main">
         <div className="sr-login-hero">
           <h1 className="sr-login-title">
-            Precision.
-            <br />
-            Trust.
+            Precision. Trust.{' '}
             <span className="sr-login-title-accent">Excellence.</span>
           </h1>
 
