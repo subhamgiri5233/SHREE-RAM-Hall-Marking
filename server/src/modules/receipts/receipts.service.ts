@@ -774,6 +774,208 @@ export async function getReceiptPaymentAllocations(receiptId: string) {
 }
 
 /**
+ * Owner-authorized atomic receipt edit (supports both finalized and draft receipts).
+ * Preserves receiptNumber & finalizedAt, recalculates totals strictly on the server,
+ * reconciles customer/payment/ledger links inside one MongoDB transaction, and audits changes.
+ */
+export async function updateReceiptAtomically(
+  receiptId: string,
+  input: any,
+  actor: AuthUserContext,
+  requestId: string,
+) {
+  const { PaymentModel } = await import('../../database/models/index.js');
+  const { items, calc } = await resolveAuthoritativeReceiptCalculation(input, actor);
+
+  return withTransaction(async (session) => {
+    const id = toObjectId(receiptId, 'receipt id');
+    const existing = await ReceiptModel.findById(id).session(session);
+    if (!existing) throw new NotFoundError('Receipt not found.');
+    if (existing.receiptStatus === RECEIPT_STATUS.VOID) {
+      throw new BadRequestError('Voided receipts cannot be edited.');
+    }
+
+    const alreadyPaid = existing.paidAmountInPaise ?? 0;
+    const creditAdj = existing.creditAdjustmentInPaise ?? 0;
+    if (existing.receiptStatus === RECEIPT_STATUS.FINALIZED && calc.grandTotalInPaise < alreadyPaid + creditAdj) {
+      throw new BadRequestError(
+        `New total (₹${(calc.grandTotalInPaise / 100).toFixed(2)}) cannot be less than already paid amount (₹${((alreadyPaid + creditAdj) / 100).toFixed(2)}). Refund the excess payment first.`,
+      );
+    }
+
+    const prevCustomerId = existing.customerId ? String(existing.customerId) : null;
+    const prevGrandTotal = existing.grandTotalInPaise;
+    const prevCustomerName = existing.customerSnapshot?.name ?? '';
+
+    let nextCustomerId = existing.customerId;
+    let nextCustomerSnapshot = {
+      customerCode: existing.customerSnapshot?.customerCode ?? '',
+      name: input.walkInCustomer?.name?.trim() || existing.customerSnapshot?.name || 'Walk-in Customer',
+      businessName: existing.customerSnapshot?.businessName ?? '',
+      address: input.walkInCustomer?.address !== undefined ? input.walkInCustomer.address.trim() : (existing.customerSnapshot?.address ?? ''),
+      phone: input.walkInCustomer?.phone !== undefined ? input.walkInCustomer.phone.trim() : (existing.customerSnapshot?.phone ?? ''),
+      email: input.walkInCustomer?.email !== undefined ? input.walkInCustomer.email.trim() : (existing.customerSnapshot?.email ?? ''),
+    };
+
+    if (input.customerId) {
+      const cust = await CustomerModel.findById(toObjectId(input.customerId, 'customerId'))
+        .session(session)
+        .lean();
+      if (!cust) throw new NotFoundError('Selected customer not found.');
+      nextCustomerId = cust._id;
+      nextCustomerSnapshot = {
+        customerCode: cust.customerCode,
+        name: cust.name,
+        businessName: cust.businessName,
+        address: cust.address,
+        phone: cust.phone,
+        email: cust.email,
+      };
+    } else if (existing.receiptStatus === RECEIPT_STATUS.FINALIZED && input.walkInCustomer?.name?.trim()) {
+      const matched = await resolveOrCreateCustomerInSession(input.walkInCustomer, session);
+      if (matched) {
+        nextCustomerId = matched._id;
+        nextCustomerSnapshot = {
+          customerCode: matched.customerCode,
+          name: matched.name,
+          businessName: matched.businessName,
+          address: input.walkInCustomer.address?.trim() || matched.address,
+          phone: input.walkInCustomer.phone?.trim() || matched.phone,
+          email: matched.email,
+        };
+      } else {
+        nextCustomerId = null;
+        nextCustomerSnapshot.customerCode = '';
+      }
+    }
+
+    const nextCustomerIdStr = nextCustomerId ? String(nextCustomerId) : null;
+    const customerChanged = prevCustomerId !== nextCustomerIdStr;
+
+    existing.customerId = nextCustomerId;
+    existing.customerSnapshot = nextCustomerSnapshot;
+    existing.items = items as any;
+    existing.subtotalInPaise = calc.subtotalInPaise;
+    existing.itemDiscountTotalInPaise = calc.itemDiscountTotalInPaise;
+    existing.overallDiscountType = input.overallDiscount?.type ?? null;
+    existing.overallDiscountValue = input.overallDiscount?.value ?? 0;
+    existing.overallDiscountInPaise = calc.overallDiscountInPaise;
+    existing.discountInPaise = calc.discountInPaise;
+    existing.taxInPaise = calc.taxInPaise;
+    existing.grandTotalInPaise = calc.grandTotalInPaise;
+    existing.dueAmountInPaise = calculateDueInPaise(calc.grandTotalInPaise, alreadyPaid, creditAdj);
+    existing.paymentStatus = derivePaymentStatus(calc.grandTotalInPaise, alreadyPaid, creditAdj);
+    if (input.dueDate !== undefined) {
+      existing.dueDate = input.dueDate ? new Date(input.dueDate) : null;
+    }
+    if (input.notes !== undefined) existing.notes = input.notes;
+    if (input.customerReference !== undefined) existing.customerReference = input.customerReference;
+    await existing.save({ session });
+
+    if (existing.receiptStatus === RECEIPT_STATUS.FINALIZED) {
+      // Update or recreate SALE ledger entry so running balance matches new grand total
+      if (nextCustomerId) {
+        const saleUpdated = await LedgerEntryModel.findOneAndUpdate(
+          { receiptId: id, transactionType: LEDGER_TRANSACTION_TYPES.SALE },
+          {
+            $set: {
+              customerId: nextCustomerId,
+              debitInPaise: calc.grandTotalInPaise,
+              description: `Hallmarking sales receipt (${items.length} item${items.length === 1 ? '' : 's'})`,
+            },
+          },
+          { session },
+        );
+        if (!saleUpdated) {
+          await LedgerEntryModel.create(
+            [
+              {
+                customerId: nextCustomerId,
+                receiptId: id,
+                transactionType: LEDGER_TRANSACTION_TYPES.SALE,
+                referenceNumber: existing.receiptNumber ?? '',
+                description: `Hallmarking sales receipt (${items.length} item${items.length === 1 ? '' : 's'})`,
+                debitInPaise: calc.grandTotalInPaise,
+                creditInPaise: 0,
+                transactionDate: existing.finalizedAt ?? existing.createdAt,
+                recordedBy: toObjectId(actor.id),
+              },
+            ],
+            { session },
+          );
+        }
+      } else {
+        await LedgerEntryModel.deleteMany(
+          { receiptId: id, transactionType: LEDGER_TRANSACTION_TYPES.SALE },
+          { session },
+        );
+      }
+
+      // If customer changed, move sole linked payments & their PAYMENT ledger entries cleanly
+      if (customerChanged) {
+        const allocations = await PaymentAllocationModel.find({ receiptId: id }).session(session).lean();
+        for (const alloc of allocations) {
+          const otherAllocs = await PaymentAllocationModel.countDocuments({
+            paymentId: alloc.paymentId,
+            receiptId: { $ne: id },
+          }).session(session);
+          if (otherAllocs === 0) {
+            await PaymentModel.updateOne(
+              { _id: alloc.paymentId },
+              { $set: { customerId: nextCustomerId } },
+              { session },
+            );
+            if (nextCustomerId) {
+              await LedgerEntryModel.updateMany(
+                { paymentId: alloc.paymentId },
+                { $set: { customerId: nextCustomerId } },
+                { session },
+              );
+            } else {
+              await LedgerEntryModel.deleteMany({ paymentId: alloc.paymentId }, { session });
+            }
+          }
+        }
+
+        // Remove previous customer if this edit left them completely orphaned
+        if (prevCustomerId) {
+          const oldCustObjId = toObjectId(prevCustomerId);
+          const [remR, remP, remL] = await Promise.all([
+            ReceiptModel.countDocuments({ customerId: oldCustObjId }).session(session),
+            PaymentModel.countDocuments({ customerId: oldCustObjId }).session(session),
+            LedgerEntryModel.countDocuments({ customerId: oldCustObjId }).session(session),
+          ]);
+          if (remR === 0 && remP === 0 && remL === 0) {
+            await CustomerModel.deleteOne({ _id: oldCustObjId }, { session });
+          }
+        }
+      }
+    }
+
+    await recordAudit({
+      userId: actor.id,
+      userSnapshot: actor.username,
+      action: 'RECEIPT_EDITED',
+      entityType: 'Receipt',
+      entityId: String(id),
+      changes: {
+        receiptNumber: existing.receiptNumber,
+        previousCustomerName: prevCustomerName,
+        newCustomerName: nextCustomerSnapshot.name,
+        previousGrandTotalInPaise: prevGrandTotal,
+        newGrandTotalInPaise: calc.grandTotalInPaise,
+        itemsCount: items.length,
+      },
+      requestId,
+      session,
+    });
+
+    const refreshed = await ReceiptModel.findById(id).session(session).lean();
+    return toReceiptDTO(refreshed);
+  });
+}
+
+/**
  * Owner-authorized atomic receipt deletion.
  * Cleans up linked PaymentAllocations, sole Payments, FinancialAdjustments, and LedgerEntries
  * inside a single MongoDB ACID transaction so dashboards & ledgers stay 100% reconciled.

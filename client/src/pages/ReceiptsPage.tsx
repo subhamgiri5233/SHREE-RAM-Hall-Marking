@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  Edit3,
   Eye,
   FilePlus2,
   IndianRupee,
@@ -347,6 +348,16 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                   >
                     <Copy className="h-4 w-4" />
                   </button>
+                  {r.receiptStatus !== 'VOID' && (isOwner || can(PERMISSIONS.RECEIPTS_VOID)) && (
+                    <button
+                      type="button"
+                      title="Edit Receipt"
+                      onClick={() => navigate('/receipts/new', { state: { editReceipt: r } })}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#C6A75E]/60 text-[#9A7B32] dark:text-[#F5D76E]"
+                    >
+                      <Edit3 className="h-4 w-4" />
+                    </button>
+                  )}
                   {(isOwner || can(PERMISSIONS.RECEIPTS_VOID)) && (
                     <button
                       type="button"
@@ -477,6 +488,16 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                         >
                           <Copy className="h-3.5 w-3.5" />
                         </button>
+                        {r.receiptStatus !== 'VOID' && (isOwner || can(PERMISSIONS.RECEIPTS_VOID)) && (
+                          <button
+                            type="button"
+                            title="Edit Receipt"
+                            onClick={() => navigate('/receipts/new', { state: { editReceipt: r } })}
+                            className="rounded p-1.5 text-[#9A7B32] hover:bg-amber-50 dark:text-[#F5D76E] dark:hover:bg-slate-800"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                         {(isOwner || can(PERMISSIONS.RECEIPTS_VOID)) && (
                           <button
                             type="button"

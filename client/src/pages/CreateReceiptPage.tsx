@@ -67,7 +67,13 @@ export function CreateReceiptPage() {
   const location = useLocation();
   const printRef = useRef<HTMLDivElement>(null);
 
-  const duplicateFrom = (location.state as { duplicateFrom?: ReceiptDTO } | null)?.duplicateFrom;
+  const locationState = location.state as {
+    duplicateFrom?: ReceiptDTO;
+    editReceipt?: ReceiptDTO;
+  } | null;
+  const duplicateFrom = locationState?.duplicateFrom;
+  const editReceipt = locationState?.editReceipt;
+  const isEditing = Boolean(editReceipt);
 
   const canOverride =
     isOwner ||
@@ -105,25 +111,33 @@ export function CreateReceiptPage() {
     queryFn: async () => (await api.get('/services?status=active')).data.data as ServiceDTO[],
   });
 
-  // Hydrate duplicate draft once
+  // Hydrate duplicate or edit receipt once
   useEffect(() => {
-    if (!duplicateFrom) return;
-    setCustomerName(duplicateFrom.customerSnapshot.name);
-    setCustomerPhone(duplicateFrom.customerSnapshot.phone);
-    setCustomerAddress(duplicateFrom.customerSnapshot.address);
+    const source = editReceipt ?? duplicateFrom;
+    if (!source) return;
+    setCustomerName(source.customerSnapshot.name);
+    setCustomerPhone(source.customerSnapshot.phone);
+    setCustomerAddress(source.customerSnapshot.address);
+    if (editReceipt) {
+      setDueDate(editReceipt.dueDate ? editReceipt.dueDate.slice(0, 10) : '');
+      if (editReceipt.shopSnapshot?.paperWidth) {
+        setPaperWidth(editReceipt.shopSnapshot.paperWidth);
+      }
+    }
     setLines(
-      duplicateFrom.items.map((item) => ({
+      source.items.map((item) => ({
         uid: crypto.randomUUID(),
         categoryId: item.categoryId,
         serviceId: item.serviceId,
         quantity: item.quantity,
         weightGrams: item.weightGrams || '',
-        overridePriceRupees: '',
-        priceOverrideReason: '',
+        overridePriceRupees:
+          editReceipt && item.priceOverridden ? paiseToRupeesInput(item.unitPriceInPaise) : '',
+        priceOverrideReason: editReceipt && item.priceOverridden ? item.priceOverrideReason || '' : '',
       })),
     );
-    setIsDirty(true);
-  }, [duplicateFrom]);
+    setIsDirty(Boolean(duplicateFrom));
+  }, [duplicateFrom, editReceipt]);
 
   // Warn before unloading tab with unsaved billing items
   useEffect(() => {
@@ -185,7 +199,9 @@ export function CreateReceiptPage() {
     }
   }, [lines, serviceById, settings, canOverride]);
 
-  const totalPaidPaise = payments.reduce((sum, p) => sum + rupeesInputToPaise(p.amountRupees), 0);
+  const totalPaidPaise = editReceipt
+    ? (editReceipt.paidAmountInPaise ?? 0)
+    : payments.reduce((sum, p) => sum + rupeesInputToPaise(p.amountRupees), 0);
   const grandTotalPaise = previewCalc.result?.grandTotalInPaise ?? 0;
   const currentDuePaise = Math.max(0, grandTotalPaise - totalPaidPaise);
   const paymentStatus = derivePaymentStatus(grandTotalPaise, Math.min(totalPaidPaise, grandTotalPaise));
@@ -193,8 +209,8 @@ export function CreateReceiptPage() {
   const previewReceiptDTO: ReceiptDTO = useMemo(() => {
     if (savedReceipt) return savedReceipt;
     return {
-      id: 'preview',
-      receiptNumber: 'PREVIEW',
+      id: editReceipt?.id ?? 'preview',
+      receiptNumber: editReceipt?.receiptNumber || 'PREVIEW',
       customerId: null,
       customerSnapshot: {
         name: customerName.trim() || 'Customer Name',
@@ -333,8 +349,14 @@ export function CreateReceiptPage() {
       toast.error(previewCalc.error);
       return;
     }
-    if (!options.saveAsDraft && totalPaidPaise > grandTotalPaise) {
+    if (!isEditing && !options.saveAsDraft && totalPaidPaise > grandTotalPaise) {
       toast.error('Paid amount cannot exceed the receipt grand total.');
+      return;
+    }
+    if (isEditing && grandTotalPaise < (editReceipt?.paidAmountInPaise ?? 0)) {
+      toast.error(
+        `New total (${formatINR(grandTotalPaise)}) cannot be less than already paid amount (${formatINR(editReceipt?.paidAmountInPaise ?? 0)}).`,
+      );
       return;
     }
 
@@ -359,34 +381,39 @@ export function CreateReceiptPage() {
             : {}),
         })),
         overallDiscount: null,
-        payments: options.saveAsDraft
-          ? []
-          : payments
-              .filter((p) => rupeesInputToPaise(p.amountRupees) > 0)
-              .map((p) => ({
-                paymentMethod: p.paymentMethod,
-                amountInPaise: rupeesInputToPaise(p.amountRupees),
-                transactionReference: p.transactionReference.trim(),
-              })),
+        payments:
+          isEditing || options.saveAsDraft
+            ? []
+            : payments
+                .filter((p) => rupeesInputToPaise(p.amountRupees) > 0)
+                .map((p) => ({
+                  paymentMethod: p.paymentMethod,
+                  amountInPaise: rupeesInputToPaise(p.amountRupees),
+                  transactionReference: p.transactionReference.trim(),
+                })),
         customerReference: '',
         notes: '',
         dueDate: dueDate || null,
-        saveAsDraft: options.saveAsDraft,
-        idempotencyKey,
+        saveAsDraft: isEditing ? false : options.saveAsDraft,
+        ...(isEditing ? {} : { idempotencyKey }),
       };
 
-      const res = await api.post('/receipts', payload, {
-        headers: { 'Idempotency-Key': idempotencyKey },
-      });
+      const res = isEditing
+        ? await api.patch(`/receipts/${editReceipt!.id}`, payload)
+        : await api.post('/receipts', payload, {
+            headers: { 'Idempotency-Key': idempotencyKey },
+          });
       const created = res.data.data as ReceiptDTO;
       setSavedReceipt(created);
       setIsDirty(false);
       invalidateBusinessQueries(queryClient);
 
       toast.success(
-        options.saveAsDraft
-          ? 'Draft receipt saved.'
-          : `Receipt ${created.receiptNumber} finalized!`,
+        isEditing
+          ? `Receipt ${created.receiptNumber || 'DRAFT'} updated!`
+          : options.saveAsDraft
+            ? 'Draft receipt saved.'
+            : `Receipt ${created.receiptNumber} finalized!`,
       );
 
       if (options.afterAction === 'print' && !options.saveAsDraft) {
@@ -407,8 +434,16 @@ export function CreateReceiptPage() {
   return (
     <div className="space-y-4 pb-20 md:pb-0">
       <PageHeader
-        title="Create Sales Receipt"
-        subtitle="Fast billing workspace — prices & totals are always verified by the server."
+        title={
+          isEditing
+            ? `Edit Receipt ${editReceipt?.receiptNumber || 'DRAFT'}`
+            : 'Create Sales Receipt'
+        }
+        subtitle={
+          isEditing
+            ? 'Receipt number and billing date stay preserved. Totals, customer links, and ledger update automatically.'
+            : 'Fast billing workspace — prices & totals are always verified by the server.'
+        }
         actions={
           <>
             <Select
@@ -423,9 +458,15 @@ export function CreateReceiptPage() {
             <Button variant="secondary" onClick={() => setPreviewOpen(true)}>
               <Eye className="h-4 w-4" /> Preview
             </Button>
-            <Button variant="ghost" onClick={resetForm}>
-              <RotateCcw className="h-4 w-4" /> Reset
-            </Button>
+            {isEditing ? (
+              <Button variant="ghost" onClick={() => navigate('/receipts')}>
+                Cancel
+              </Button>
+            ) : (
+              <Button variant="ghost" onClick={resetForm}>
+                <RotateCcw className="h-4 w-4" /> Reset
+              </Button>
+            )}
           </>
         }
       />
@@ -875,8 +916,14 @@ export function CreateReceiptPage() {
                 <span>{formatINR(grandTotalPaise)}</span>
               </div>
 
-              {/* Payment Split Entries */}
-              <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+              {/* Payment Split Entries (hidden in Edit Mode to protect existing payment records) */}
+              {isEditing ? (
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-[11px] text-amber-800 dark:text-amber-300">
+                  Existing recorded payments stay untouched. Use Receipt History or Outstanding
+                  Dues to record additional payments or refunds.
+                </div>
+              ) : (
+                <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-700">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
                     Payments Received Now
@@ -978,14 +1025,15 @@ export function CreateReceiptPage() {
                     />
                   </div>
                 ))}
-              </div>
+                </div>
+              )}
 
               <div className="flex justify-between pt-1 font-medium text-[#16A34A]">
-                <span>Paid Amount</span>
+                <span>{isEditing ? 'Already Paid' : 'Paid Amount'}</span>
                 <span>{formatINR(totalPaidPaise)}</span>
               </div>
               <div className="flex justify-between font-semibold text-[#D97706]">
-                <span>Current Receipt Due</span>
+                <span>{isEditing ? 'Updated Receipt Due' : 'Current Receipt Due'}</span>
                 <span>{formatINR(currentDuePaise)}</span>
               </div>
               <div className="flex items-center justify-between pt-1">
@@ -1001,7 +1049,7 @@ export function CreateReceiptPage() {
                 disabled={Boolean(savedReceipt)}
                 onClick={() => void submitReceipt({ saveAsDraft: false, afterAction: 'print' })}
               >
-                <Printer className="h-4 w-4" /> Save &amp; Print Receipt
+                <Printer className="h-4 w-4" /> {isEditing ? 'Update & Print Receipt' : 'Save & Print Receipt'}
               </Button>
               <div className="grid grid-cols-2 gap-2">
                 <Button
@@ -1010,7 +1058,7 @@ export function CreateReceiptPage() {
                   disabled={Boolean(savedReceipt)}
                   onClick={() => void submitReceipt({ saveAsDraft: false })}
                 >
-                  <Save className="h-4 w-4" /> Save Receipt
+                  <Save className="h-4 w-4" /> {isEditing ? 'Save Changes' : 'Save Receipt'}
                 </Button>
                 <Button
                   variant="secondary"
@@ -1018,7 +1066,7 @@ export function CreateReceiptPage() {
                   disabled={Boolean(savedReceipt)}
                   onClick={() => void submitReceipt({ saveAsDraft: false, afterAction: 'pdf' })}
                 >
-                  <Download className="h-4 w-4" /> Save &amp; PDF
+                  <Download className="h-4 w-4" /> {isEditing ? 'Update & PDF' : 'Save & PDF'}
                 </Button>
               </div>
             </div>

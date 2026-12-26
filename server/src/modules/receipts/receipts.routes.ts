@@ -159,6 +159,21 @@ router.patch(
   }),
 );
 
+router.patch(
+  '/:id',
+  requirePermission(PERMISSIONS.RECEIPTS_VOID),
+  validateBody(createReceiptSchema),
+  asyncHandler(async (req, res) => {
+    const updated = await receiptsService.updateReceiptAtomically(
+      String(req.params.id),
+      req.body,
+      req.user!,
+      req.requestId,
+    );
+    res.json({ success: true, data: updated, requestId: req.requestId });
+  }),
+);
+
 router.post(
   '/:id/finalize',
   requirePermission(PERMISSIONS.RECEIPTS_CREATE),
