@@ -1,8 +1,8 @@
 import multer from 'multer';
 import { Router } from 'express';
-import { PERMISSIONS, updateSettingsSchema } from '@shree-ram/shared';
+import { PERMISSIONS, USER_ROLES, updateSettingsSchema } from '@shree-ram/shared';
 import { ShopSettingsModel, type IShopSettings } from '../../database/models/index.js';
-import { BadRequestError } from '../../errors/AppError.js';
+import { BadRequestError, ForbiddenError } from '../../errors/AppError.js';
 import {
   asyncHandler,
   authenticate,
@@ -37,6 +37,18 @@ export async function getOrCreateShopSettings(): Promise<IShopSettings> {
   return settings;
 }
 
+export function toPublicMarketRates(s: IShopSettings) {
+  const mr = s.marketRates;
+  return {
+    kolkata24kPer10gInPaise: mr?.kolkata24kPer10gInPaise ?? null,
+    kolkata22kPer10gInPaise: mr?.kolkata22kPer10gInPaise ?? null,
+    publishedDate: mr?.publishedDate ?? null,
+    sourceName: mr?.sourceName ?? '',
+    gstIncluded: Boolean(mr?.gstIncluded),
+    updatedAt: mr?.updatedAt ? new Date(mr.updatedAt).toISOString() : null,
+  };
+}
+
 export function toSettingsDTO(s: IShopSettings) {
   return {
     id: String(s._id),
@@ -61,6 +73,7 @@ export function toSettingsDTO(s: IShopSettings) {
     defaultDueDays: s.defaultDueDays,
     defaultDashboardPeriod: s.defaultDashboardPeriod,
     maxCategoriesLimit: s.maxCategoriesLimit,
+    marketRates: toPublicMarketRates(s),
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -85,6 +98,7 @@ router.get(
         receiptLogo: s.receiptLogo,
         currency: s.currency,
         timezone: s.timezone,
+        marketRates: toPublicMarketRates(s),
       },
       requestId: req.requestId,
     });
@@ -111,7 +125,12 @@ router.patch(
   validateBody(updateSettingsSchema),
   asyncHandler(async (req, res) => {
     const s = await getOrCreateShopSettings();
-    const { receiptFieldConfiguration, taxConfiguration, ...rest } = req.body;
+    const { receiptFieldConfiguration, taxConfiguration, marketRates, ...rest } = req.body;
+
+    // Strictly owner-only authorization for published Kolkata gold rates
+    if (marketRates !== undefined && req.user!.role !== USER_ROLES.OWNER) {
+      throw new ForbiddenError('Only owners are authorized to update published Kolkata gold rates.');
+    }
 
     Object.assign(s, rest);
     if (taxConfiguration) {
@@ -122,6 +141,29 @@ router.patch(
         ...s.receiptFieldConfiguration,
         ...receiptFieldConfiguration,
       };
+    }
+    if (marketRates) {
+      const prev = toPublicMarketRates(s);
+      s.marketRates = {
+        kolkata24kPer10gInPaise:
+          marketRates.kolkata24kPer10gInPaise !== undefined
+            ? marketRates.kolkata24kPer10gInPaise
+            : prev.kolkata24kPer10gInPaise,
+        kolkata22kPer10gInPaise:
+          marketRates.kolkata22kPer10gInPaise !== undefined
+            ? marketRates.kolkata22kPer10gInPaise
+            : prev.kolkata22kPer10gInPaise,
+        publishedDate:
+          marketRates.publishedDate !== undefined
+            ? marketRates.publishedDate
+            : prev.publishedDate,
+        sourceName:
+          marketRates.sourceName !== undefined ? marketRates.sourceName : prev.sourceName,
+        gstIncluded:
+          marketRates.gstIncluded !== undefined ? marketRates.gstIncluded : prev.gstIncluded,
+        updatedAt: new Date(),
+      };
+      s.markModified('marketRates');
     }
     await s.save();
     cachedSettings = s;

@@ -258,6 +258,19 @@ export const receiptFieldConfigSchema = z.object({
   showDuplicateLabel: z.boolean().default(true),
 });
 
+export const marketRatesSchema = z.object({
+  kolkata24kPer10gInPaise: z.number().int().min(0).max(10_000_000_00).nullable().optional(),
+  kolkata22kPer10gInPaise: z.number().int().min(0).max(10_000_000_00).nullable().optional(),
+  publishedDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Published date must be in YYYY-MM-DD format.')
+    .nullable()
+    .optional(),
+  sourceName: z.string().trim().max(100).optional().default(''),
+  gstIncluded: z.boolean().optional().default(false),
+});
+
 export const updateSettingsSchema = z.object({
   shopName: z.string().trim().min(2).max(120).optional(),
   address: z.string().trim().max(300).optional(),
@@ -285,6 +298,7 @@ export const updateSettingsSchema = z.object({
   defaultDueDays: z.number().int().min(0).max(365).optional(),
   defaultDashboardPeriod: z.enum(DASHBOARD_PERIOD_PRESETS).optional(),
   maxCategoriesLimit: z.number().int().min(10).max(1000).optional(),
+  marketRates: marketRatesSchema.optional(),
 });
 
 export const receiptListFilterSchema = z.object({

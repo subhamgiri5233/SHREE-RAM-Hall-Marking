@@ -65,6 +65,15 @@ export interface TaxConfigDTO {
   rateBps: number;
 }
 
+export interface MarketRatesDTO {
+  kolkata24kPer10gInPaise: number | null;
+  kolkata22kPer10gInPaise: number | null;
+  publishedDate: string | null; // YYYY-MM-DD
+  sourceName: string;
+  gstIncluded: boolean;
+  updatedAt: string | null;
+}
+
 export interface ShopSettingsDTO {
   id: string;
   shopName: string;
@@ -88,6 +97,7 @@ export interface ShopSettingsDTO {
   defaultDueDays: number;
   defaultDashboardPeriod: DashboardPeriodPreset;
   maxCategoriesLimit: number;
+  marketRates?: MarketRatesDTO;
   updatedAt: string;
 }
 

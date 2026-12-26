@@ -206,16 +206,16 @@ export function LoginPage() {
       <main className="sr-login-main">
         <div className="sr-login-hero">
           <h1 className="sr-login-title">
-            Precision. Trust.{' '}
-            <span className="sr-login-title-accent">Excellence.</span>
+            Your Gold. Our Precision.{' '}
+            <span className="sr-login-title-accent">Your Trust.</span>
           </h1>
 
           <div className="sr-login-accent-rule" aria-hidden="true" />
 
           <p className="sr-login-subtitle">
-            Your hallmarking business,
+            We verify purity with precision,
             <br />
-            beautifully managed.
+            so you can trust every mark.
           </p>
 
           <button

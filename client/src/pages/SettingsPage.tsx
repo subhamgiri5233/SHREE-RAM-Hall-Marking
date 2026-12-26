@@ -2,13 +2,20 @@ import { useEffect, useState } from 'react';
 import { Save, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import {
+  formatDisplayDateTime,
   type PaperWidth,
   type ReceiptDTO,
   type ReceiptFieldConfigDTO,
 } from '@shree-ram/shared';
 import { useAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
-import { getApiErrorMessage, getPrintOffsetMm, setPrintOffsetMm } from '@/lib/utils';
+import {
+  getApiErrorMessage,
+  getPrintOffsetMm,
+  paiseToRupeesInput,
+  rupeesInputToPaise,
+  setPrintOffsetMm,
+} from '@/lib/utils';
 import { Button, Card, Input, Label, PageHeader, Select } from '@/components/ui';
 import { ReceiptTemplate } from '@/components/receipts/ReceiptTemplate';
 
@@ -96,10 +103,13 @@ const FIELD_TOGGLES: Array<{ key: keyof ReceiptFieldConfigDTO; label: string }> 
 ];
 
 export function SettingsPage() {
-  const { settings, refreshSettings } = useAuth();
+  const { settings, isOwner, refreshSettings } = useAuth();
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [printOffsetMm, setPrintOffsetMmState] = useState<string>(() => String(getPrintOffsetMm()));
+
+  const toRupeeOpt = (paise?: number | null) =>
+    typeof paise === 'number' && paise > 0 ? paiseToRupeesInput(paise) : '';
 
   const [form, setForm] = useState({
     shopName: settings?.shopName ?? 'SREE RAM ASSAY AND HALLMARKING CENTRE',
@@ -117,6 +127,11 @@ export function SettingsPage() {
     receiptLogo: settings?.receiptLogo ?? '/branding/sr-receipt-mono.svg',
     paymentMethodsText: (settings?.paymentMethods ?? ['CASH', 'UPI', 'CARD', 'BANK_TRANSFER', 'OTHER']).join(', '),
     fields: settings?.receiptFieldConfiguration ?? ({} as ReceiptFieldConfigDTO),
+    kolkata24kRupees: toRupeeOpt(settings?.marketRates?.kolkata24kPer10gInPaise),
+    kolkata22kRupees: toRupeeOpt(settings?.marketRates?.kolkata22kPer10gInPaise),
+    marketPublishedDate: settings?.marketRates?.publishedDate ?? '',
+    marketSourceName: settings?.marketRates?.sourceName ?? '',
+    marketGstIncluded: Boolean(settings?.marketRates?.gstIncluded),
   });
 
   useEffect(() => {
@@ -137,6 +152,11 @@ export function SettingsPage() {
       receiptLogo: settings.receiptLogo,
       paymentMethodsText: settings.paymentMethods.join(', '),
       fields: settings.receiptFieldConfiguration,
+      kolkata24kRupees: toRupeeOpt(settings.marketRates?.kolkata24kPer10gInPaise),
+      kolkata22kRupees: toRupeeOpt(settings.marketRates?.kolkata22kPer10gInPaise),
+      marketPublishedDate: settings.marketRates?.publishedDate ?? '',
+      marketSourceName: settings.marketRates?.sourceName ?? '',
+      marketGstIncluded: Boolean(settings.marketRates?.gstIncluded),
     });
   }, [settings]);
 
@@ -164,6 +184,23 @@ export function SettingsPage() {
         allowEmployeePriceOverrides: form.allowEmployeePriceOverrides,
         paymentMethods: paymentMethods.length > 0 ? paymentMethods : ['CASH'],
         receiptFieldConfiguration: form.fields,
+        ...(isOwner
+          ? {
+              marketRates: {
+                kolkata24kPer10gInPaise:
+                  form.kolkata24kRupees.trim() !== '' && rupeesInputToPaise(form.kolkata24kRupees) > 0
+                    ? rupeesInputToPaise(form.kolkata24kRupees)
+                    : null,
+                kolkata22kPer10gInPaise:
+                  form.kolkata22kRupees.trim() !== '' && rupeesInputToPaise(form.kolkata22kRupees) > 0
+                    ? rupeesInputToPaise(form.kolkata22kRupees)
+                    : null,
+                publishedDate: form.marketPublishedDate.trim() || null,
+                sourceName: form.marketSourceName.trim(),
+                gstIncluded: form.marketGstIncluded,
+              },
+            }
+          : {}),
       });
       await refreshSettings();
       toast.success('Shop settings saved.');
@@ -391,6 +428,111 @@ export function SettingsPage() {
               </label>
             </div>
           </Card>
+
+          {isOwner && (
+            <Card className="space-y-3 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold">
+                    Published Kolkata Gold Rates (Daily Reference)
+                  </h2>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Manually published reference rates displayed on the login page only. Never
+                    affects billing prices, receipts, or accounting calculations.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      kolkata24kRupees: '',
+                      kolkata22kRupees: '',
+                      marketPublishedDate: '',
+                      marketSourceName: '',
+                      marketGstIncluded: false,
+                    }))
+                  }
+                >
+                  Clear Rates
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <Label>Kolkata 24K Gold (₹ / 10g)</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="Optional — enter published rate"
+                    value={form.kolkata24kRupees}
+                    onChange={(e) => setForm({ ...form, kolkata24kRupees: e.target.value })}
+                    className="tabular-nums"
+                  />
+                </div>
+                <div>
+                  <Label>Kolkata 22K Gold (₹ / 10g)</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="Optional — enter published rate"
+                    value={form.kolkata22kRupees}
+                    onChange={(e) => setForm({ ...form, kolkata22kRupees: e.target.value })}
+                    className="tabular-nums"
+                  />
+                </div>
+                <div>
+                  <Label>Published Rate Date</Label>
+                  <Input
+                    type="date"
+                    value={form.marketPublishedDate}
+                    onChange={(e) => setForm({ ...form, marketPublishedDate: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label>Source Name</Label>
+                  <Input
+                    maxLength={100}
+                    placeholder="e.g., Kolkata Bullion Market / Association"
+                    value={form.marketSourceName}
+                    onChange={(e) => setForm({ ...form, marketSourceName: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
+                <div className="flex items-center gap-4">
+                  <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                    <input
+                      type="radio"
+                      name="marketGst"
+                      checked={!form.marketGstIncluded}
+                      onChange={() => setForm({ ...form, marketGstIncluded: false })}
+                    />
+                    GST Excluded
+                  </label>
+                  <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                    <input
+                      type="radio"
+                      name="marketGst"
+                      checked={form.marketGstIncluded}
+                      onChange={() => setForm({ ...form, marketGstIncluded: true })}
+                    />
+                    GST Included
+                  </label>
+                </div>
+                {settings?.marketRates?.updatedAt && (
+                  <span className="text-[11px] text-slate-500">
+                    Last updated: {formatDisplayDateTime(settings.marketRates.updatedAt)}
+                  </span>
+                )}
+              </div>
+            </Card>
+          )}
 
           <Card className="p-4">
             <h2 className="mb-3 text-sm font-semibold">Visible Receipt Fields</h2>

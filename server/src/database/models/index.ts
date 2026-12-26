@@ -648,6 +648,14 @@ export interface IShopSettings extends Document {
   defaultDueDays: number;
   defaultDashboardPeriod: DashboardPeriodPreset;
   maxCategoriesLimit: number;
+  marketRates?: {
+    kolkata24kPer10gInPaise: number | null;
+    kolkata22kPer10gInPaise: number | null;
+    publishedDate: string | null;
+    sourceName: string;
+    gstIncluded: boolean;
+    updatedAt: Date | null;
+  };
   updatedAt: Date;
 }
 
@@ -698,6 +706,16 @@ const ShopSettingsSchema = new Schema<IShopSettings>(
     defaultDueDays: { type: Number, default: 0, min: 0, max: 365 },
     defaultDashboardPeriod: { type: String, enum: DASHBOARD_PERIOD_PRESETS, default: 'THIS_MONTH' },
     maxCategoriesLimit: { type: Number, default: 250, min: 10, max: 1000 },
+    // Optional owner-managed daily Kolkata published reference rates (stored in integer paise).
+    // Strictly reference-only: never connected to billing, receipts, or accounting calculations.
+    marketRates: {
+      kolkata24kPer10gInPaise: { type: Number, default: null, min: 0 },
+      kolkata22kPer10gInPaise: { type: Number, default: null, min: 0 },
+      publishedDate: { type: String, default: null, maxlength: 10 },
+      sourceName: { type: String, default: '', trim: true, maxlength: 100 },
+      gstIncluded: { type: Boolean, default: false },
+      updatedAt: { type: Date, default: null },
+    },
   },
   { timestamps: true },
 );

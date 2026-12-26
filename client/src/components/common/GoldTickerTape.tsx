@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, TrendingUp } from 'lucide-react';
 
 const GOLD_API_URL = 'https://api.gold-api.com/price/XAU/INR';
+const PUBLIC_SETTINGS_URL = `${import.meta.env.VITE_API_BASE_URL || '/api/v1'}/settings/public`;
 const TROY_OUNCE_IN_GRAMS = 31.1034768;
 const MIN_REFRESH_MS = 30_000;
 const FETCH_TIMEOUT_MS = 4_500; // Strictly inside 3-5s non-blocking timeout window
@@ -19,6 +20,15 @@ export interface SpotQuote {
   fetchedAtMs: number;
 }
 
+interface PublishedKolkataRates {
+  kolkata24kPer10gInPaise: number | null;
+  kolkata22kPer10gInPaise: number | null;
+  publishedDate: string | null;
+  sourceName: string;
+  gstIncluded: boolean;
+  updatedAt: string | null;
+}
+
 type FeedState = 'idle' | 'live' | 'stale' | 'unavailable';
 
 // Module-level shared cache, in-flight deduplication, and failure backoff
@@ -28,6 +38,10 @@ let inFlightFetch: Promise<{ quote: SpotQuote | null; ok: boolean; nextDelayMs: 
 let inFlightController: AbortController | null = null;
 let cooldownUntilMs = 0;
 let consecutiveFailures = 0;
+
+let cachedKolkata: PublishedKolkataRates | null = null;
+let cachedKolkataAtMs = 0;
+let inFlightKolkata: Promise<PublishedKolkataRates | null> | null = null;
 
 function parseMaxAgeMs(cacheControl: string | null): number {
   if (!cacheControl) return MIN_REFRESH_MS;
@@ -48,13 +62,19 @@ function parseRetryAfterMs(retryAfter: string | null): number {
 }
 
 function computeBackoffMs(failures: number): number {
-  // Exponential backoff: 30s -> 60s -> 120s -> 240s -> 300s (capped)
   const exp = Math.min(Math.max(0, failures - 1), 4);
   return Math.min(MIN_REFRESH_MS * 2 ** exp, MAX_BACKOFF_MS);
 }
 
 function formatInrWhole(value: number): string {
   return `₹${Math.round(value).toLocaleString('en-IN')}`;
+}
+
+function formatPaiseWholeInr(paise: number): string {
+  const rupees = paise / 100;
+  return `₹${rupees.toLocaleString('en-IN', {
+    maximumFractionDigits: rupees % 1 === 0 ? 0 : 2,
+  })}`;
 }
 
 function formatIstTime(iso: string): string {
@@ -67,6 +87,31 @@ function formatIstTime(iso: string): string {
     second: '2-digit',
     hour12: true,
   })} IST`;
+}
+
+function getTodayIstDateString(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === 'year')?.value ?? '';
+  const m = parts.find((p) => p.type === 'month')?.value ?? '';
+  const d = parts.find((p) => p.type === 'day')?.value ?? '';
+  return `${y}-${m}-${d}`;
+}
+
+function formatPublishedDate(ymd: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) return ymd;
+  const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return date.toLocaleDateString('en-IN', {
+    timeZone: 'UTC',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 async function fetchGlobalSpotInr(): Promise<{ quote: SpotQuote | null; ok: boolean; nextDelayMs: number }> {
@@ -195,10 +240,43 @@ async function fetchGlobalSpotInr(): Promise<{ quote: SpotQuote | null; ok: bool
   return inFlightFetch;
 }
 
+async function fetchPublishedKolkataRates(): Promise<PublishedKolkataRates | null> {
+  if (cachedKolkata && Date.now() - cachedKolkataAtMs < 60_000) {
+    return cachedKolkata;
+  }
+  if (inFlightKolkata) return inFlightKolkata;
+
+  inFlightKolkata = (async () => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    try {
+      const res = await fetch(PUBLIC_SETTINGS_URL, {
+        method: 'GET',
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return cachedKolkata;
+      const json = (await res.json()) as { data?: { marketRates?: PublishedKolkataRates } };
+      const mr = json?.data?.marketRates ?? null;
+      if (mr) {
+        cachedKolkata = mr;
+        cachedKolkataAtMs = Date.now();
+      }
+      return mr;
+    } catch {
+      return cachedKolkata;
+    } finally {
+      window.clearTimeout(timer);
+      inFlightKolkata = null;
+    }
+  })();
+
+  return inFlightKolkata;
+}
+
 /**
  * Isolated memoized TradingView widget wrapper.
- * Lazy-loaded via requestIdleCallback (or short setTimeout fallback) AFTER primary login render,
- * so external script loading never delays hero text, crest, or Staff Login button.
+ * Lazy-loaded via requestIdleCallback after primary login render.
  */
 const TradingViewStrip = memo(function TradingViewStrip() {
   const widgetHostRef = useRef<HTMLDivElement>(null);
@@ -239,7 +317,6 @@ const TradingViewStrip = memo(function TradingViewStrip() {
       host.appendChild(container);
     };
 
-    // Defer until after initial frame/idle so the login page renders instantaneously
     let idleHandle: number | undefined;
     let fallbackTimer: number | undefined;
     const win = window as Window & {
@@ -280,25 +357,98 @@ const TradingViewStrip = memo(function TradingViewStrip() {
 
       <div className="sr-login-ticker-meta">
         <span>Indicative / Delayed</span>
-        <span className="sr-login-ticker-dot" aria-hidden="true">
-          •
-        </span>
-        <a
-          href="https://www.tradingview.com/"
-          rel="noopener nofollow noreferrer"
-          target="_blank"
-          className="sr-login-ticker-attr"
-        >
-          TradingView
-        </a>
       </div>
     </div>
   );
 });
 
 /**
- * Isolated memoized Global Spot Gold bar.
- * Price updates only re-render this small strip — never TradingView, LoginPage, or App.
+ * Owner-managed daily published Kolkata physical gold reference rates.
+ * Strictly manual (never calculated from spot, never hardcoded, never affects billing).
+ */
+const KolkataRatesBar = memo(function KolkataRatesBar() {
+  const [rates, setRates] = useState<PublishedKolkataRates | null>(() => cachedKolkata);
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void fetchPublishedKolkataRates().then((next) => {
+        if (active && next) setRates(next);
+      });
+    }, 60);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const has24k = typeof rates?.kolkata24kPer10gInPaise === 'number' && rates.kolkata24kPer10gInPaise > 0;
+  const has22k = typeof rates?.kolkata22kPer10gInPaise === 'number' && rates.kolkata22kPer10gInPaise > 0;
+  if (!rates || (!has24k && !has22k)) return null;
+
+  const todayIst = getTodayIstDateString();
+  const isToday = Boolean(rates.publishedDate && rates.publishedDate === todayIst);
+
+  return (
+    <div className="sr-login-kolkata-bar">
+      <div className="sr-login-kolkata-prices">
+        <span className="sr-login-kolkata-badge">Manual Daily Ref</span>
+        {has24k && (
+          <span className="sr-login-kolkata-item">
+            Kolkata 24K:{' '}
+            <strong className="sr-login-kolkata-val">
+              {formatPaiseWholeInr(rates.kolkata24kPer10gInPaise!)}
+            </strong>{' '}
+            <span className="sr-login-spot-note">/ 10g</span>
+          </span>
+        )}
+        {has24k && has22k && (
+          <span className="sr-login-ticker-dot" aria-hidden="true">
+            •
+          </span>
+        )}
+        {has22k && (
+          <span className="sr-login-kolkata-item">
+            Kolkata 22K:{' '}
+            <strong className="sr-login-kolkata-val">
+              {formatPaiseWholeInr(rates.kolkata22kPer10gInPaise!)}
+            </strong>{' '}
+            <span className="sr-login-spot-note">/ 10g</span>
+          </span>
+        )}
+        <span className="sr-login-kolkata-gst">
+          {rates.gstIncluded ? 'Incl. GST' : 'Excl. GST'}
+        </span>
+      </div>
+
+      <div className="sr-login-spot-meta">
+        <span
+          className={`sr-login-spot-status ${
+            isToday ? '' : 'sr-login-spot-status--cached'
+          }`}
+        >
+          <span className="sr-login-spot-dot" aria-hidden="true" />
+          {isToday
+            ? 'Published Today'
+            : rates.publishedDate
+              ? `Outdated · ${formatPublishedDate(rates.publishedDate)}`
+              : 'Date Not Set'}
+        </span>
+        {rates.sourceName && (
+          <>
+            <span className="sr-login-ticker-dot" aria-hidden="true">
+              •
+            </span>
+            <span>{rates.sourceName}</span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+});
+
+/**
+ * Isolated memoized Global Spot Gold bar (kept strictly separate from Kolkata rates).
  */
 const GlobalSpotBar = memo(function GlobalSpotBar() {
   const [spot, setSpot] = useState<SpotQuote | null>(() => cachedQuote);
@@ -340,7 +490,6 @@ const GlobalSpotBar = memo(function GlobalSpotBar() {
       scheduleNext(result.nextDelayMs);
     };
 
-    // Start asynchronously after initial paint so login UI renders at 0ms
     timerId = window.setTimeout(() => {
       if (active) void loadSpot();
     }, 80);
@@ -366,7 +515,6 @@ const GlobalSpotBar = memo(function GlobalSpotBar() {
       window.clearTimeout(timerId);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('online', handleOnline);
-      // Cancel any in-flight request cleanly on unmount
       if (inFlightController) {
         inFlightController.abort();
         inFlightController = null;
@@ -448,17 +596,6 @@ const GlobalSpotBar = memo(function GlobalSpotBar() {
           •
         </span>
         <span>Updated {formatIstTime(spot.updatedAtIso)}</span>
-        <span className="sr-login-ticker-dot" aria-hidden="true">
-          •
-        </span>
-        <a
-          href="https://www.gold-api.com/"
-          rel="noopener nofollow noreferrer"
-          target="_blank"
-          className="sr-login-ticker-attr"
-        >
-          {spot.source}
-        </a>
       </div>
     </div>
   );
@@ -468,6 +605,7 @@ export const GoldTickerTape = memo(function GoldTickerTape() {
   return (
     <div className="sr-login-market-wrap" role="region" aria-label="Gold market rates">
       <TradingViewStrip />
+      <KolkataRatesBar />
       <GlobalSpotBar />
     </div>
   );
