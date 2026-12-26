@@ -487,13 +487,17 @@ export function ReportsPage() {
                 />
                 <Tooltip
                   cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }}
+                  wrapperStyle={{ zIndex: 30, outline: 'none' }}
                   contentStyle={{
                     backgroundColor: '#0B121E',
                     border: '1px solid #334155',
                     borderRadius: '10px',
                     fontSize: '12px',
                     color: '#F8FAFC',
+                    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.45)',
                   }}
+                  itemStyle={{ color: '#F8FAFC', fontWeight: 600 }}
+                  labelStyle={{ color: '#CBD5E1', marginBottom: '2px' }}
                   formatter={(val: number, name: string) => [
                     `₹${val.toLocaleString('en-IN')}`,
                     name === 'billed'

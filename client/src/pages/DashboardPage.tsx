@@ -424,13 +424,17 @@ export function DashboardPage() {
                   />
                   <Tooltip
                     cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }}
+                    wrapperStyle={{ zIndex: 30, outline: 'none' }}
                     contentStyle={{
                       backgroundColor: '#0F172A',
                       border: '1px solid #334155',
                       borderRadius: '10px',
                       fontSize: '12px',
                       color: '#F8FAFC',
+                      boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.45)',
                     }}
+                    itemStyle={{ color: '#F8FAFC', fontWeight: 600 }}
+                    labelStyle={{ color: '#CBD5E1', marginBottom: '2px' }}
                     formatter={(val: number, name: string) => [
                       `₹${val.toLocaleString('en-IN')}`,
                       name,
@@ -845,14 +849,17 @@ export function DashboardPage() {
                     />
                     <Tooltip
                       cursor={{ fill: 'rgba(148, 163, 184, 0.06)' }}
+                      wrapperStyle={{ zIndex: 30, outline: 'none' }}
                       contentStyle={{
                         backgroundColor: '#0B121E',
                         border: '1px solid #334155',
                         borderRadius: '10px',
                         fontSize: '12px',
                         color: '#F8FAFC',
-                        boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.35)',
+                        boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.45)',
                       }}
+                      itemStyle={{ color: '#F8FAFC', fontWeight: 600 }}
+                      labelStyle={{ color: '#CBD5E1', marginBottom: '2px' }}
                       formatter={(val: number, name: string) => [
                         `₹${val.toLocaleString('en-IN')}`,
                         name,
@@ -933,60 +940,67 @@ export function DashboardPage() {
 
           <div className="my-4 flex flex-col items-center">
             <div className="relative h-[168px] w-[168px] shrink-0 select-none">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart style={{ outline: 'none' }}>
-                  <Pie
-                    data={
-                      donutHasData
-                        ? [
-                            { name: 'Received', value: donutCollected, color: '#34D399' },
-                            { name: 'Due', value: donutDue, color: '#F59E0B' },
-                          ]
-                        : [{ name: 'No data', value: 1, color: '#334155' }]
-                    }
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={56}
-                    outerRadius={76}
-                    startAngle={90}
-                    endAngle={-270}
-                    stroke="none"
-                    isAnimationActive={false}
-                    style={{ outline: 'none' }}
-                  >
-                    {(donutHasData
-                      ? [
-                          { name: 'Received', value: donutCollected, color: '#34D399' },
-                          { name: 'Due', value: donutDue, color: '#F59E0B' },
-                        ]
-                      : [{ name: 'No data', value: 1, color: '#334155' }]
-                    ).map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} stroke="none" style={{ outline: 'none' }} />
-                    ))}
-                  </Pie>
-                  {donutHasData && (
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0B121E',
-                        border: '1px solid #334155',
-                        borderRadius: '8px',
-                        fontSize: '12px',
-                        color: '#F8FAFC',
-                      }}
-                      formatter={(val: number) => formatINR(val)}
-                    />
-                  )}
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center">
                 <span className="text-2xl font-bold tracking-tight text-[#0F172A] tabular-nums dark:text-white">
                   {Math.round(collectionPct)}%
                 </span>
                 <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   Collected
                 </span>
+              </div>
+              <div className="relative z-10 h-full w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart style={{ outline: 'none' }}>
+                    <Pie
+                      data={
+                        donutHasData
+                          ? [
+                              { name: 'Received', value: donutCollected, color: '#34D399' },
+                              { name: 'Due', value: donutDue, color: '#F59E0B' },
+                            ]
+                          : [{ name: 'No data', value: 1, color: '#334155' }]
+                      }
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={56}
+                      outerRadius={76}
+                      startAngle={90}
+                      endAngle={-270}
+                      stroke="none"
+                      isAnimationActive={false}
+                      style={{ outline: 'none' }}
+                    >
+                      {(donutHasData
+                        ? [
+                            { name: 'Received', value: donutCollected, color: '#34D399' },
+                            { name: 'Due', value: donutDue, color: '#F59E0B' },
+                          ]
+                        : [{ name: 'No data', value: 1, color: '#334155' }]
+                      ).map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} stroke="none" style={{ outline: 'none' }} />
+                      ))}
+                    </Pie>
+                    {donutHasData && (
+                      <Tooltip
+                        wrapperStyle={{ zIndex: 40, outline: 'none', pointerEvents: 'none' }}
+                        contentStyle={{
+                          backgroundColor: '#0F172A',
+                          border: '1px solid #475569',
+                          borderRadius: '10px',
+                          padding: '8px 12px',
+                          fontSize: '12px',
+                          color: '#F8FAFC',
+                          boxShadow: '0 12px 28px -6px rgba(0, 0, 0, 0.6)',
+                        }}
+                        itemStyle={{ color: '#F8FAFC', fontWeight: 600, padding: 0 }}
+                        labelStyle={{ color: '#CBD5E1', marginBottom: '2px' }}
+                        formatter={(val: number) => formatINR(val)}
+                      />
+                    )}
+                  </PieChart>
+                </ResponsiveContainer>
               </div>
             </div>
 
