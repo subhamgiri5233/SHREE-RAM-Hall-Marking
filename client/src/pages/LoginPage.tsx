@@ -164,8 +164,10 @@ export function LoginPage() {
 
   return (
     <div className="sr-login-page">
-      {/* Full-bleed background photography & readability gradient */}
-      <div className="sr-login-bg" aria-hidden="true" />
+      {/* Full-bleed background photography & focused left readability gradient */}
+      <div className="sr-login-bg-frame" aria-hidden="true">
+        <div className="sr-login-bg" />
+      </div>
       <div className="sr-login-overlay" aria-hidden="true" />
 
       {/* Header */}
@@ -221,9 +223,9 @@ export function LoginPage() {
             aria-haspopup="dialog"
             aria-expanded={loginModalOpen}
           >
-            <Lock className="h-5 w-5" strokeWidth={2.1} />
+            <Lock className="h-5 w-5" strokeWidth={2} />
             <span>Staff Login</span>
-            <ArrowRight className="h-5 w-5" strokeWidth={2.1} />
+            <ArrowRight className="sr-login-cta-arrow h-5 w-5" strokeWidth={2} />
           </button>
         </div>
       </main>
