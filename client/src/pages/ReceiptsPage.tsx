@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReactToPrint } from 'react-to-print';
 import {
   CheckCircle2,
-  Copy,
   Download,
   Edit3,
   Eye,
@@ -48,7 +47,6 @@ import { EditReceiptModal } from '@/components/receipts/EditReceiptModal';
 
 export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const { settings, can, isOwner } = useAuth();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const printRef = useRef<HTMLDivElement>(null);
@@ -354,14 +352,6 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                       )}
                     </>
                   )}
-                  <button
-                    type="button"
-                    title="Duplicate Receipt"
-                    onClick={() => navigate('/receipts/new', { state: { duplicateFrom: r } })}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"
-                  >
-                    <Copy className="h-4 w-4" />
-                  </button>
                   {r.receiptStatus !== 'VOID' && (isOwner || can(PERMISSIONS.RECEIPTS_VOID)) && (
                     <button
                       type="button"
@@ -494,14 +484,6 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                             )}
                           </>
                         )}
-                        <button
-                          type="button"
-                          title="Duplicate Receipt"
-                          onClick={() => navigate('/receipts/new', { state: { duplicateFrom: r } })}
-                          className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </button>
                         {r.receiptStatus !== 'VOID' && (isOwner || can(PERMISSIONS.RECEIPTS_VOID)) && (
                           <button
                             type="button"

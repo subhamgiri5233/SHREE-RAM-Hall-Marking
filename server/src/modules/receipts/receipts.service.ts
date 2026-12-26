@@ -840,7 +840,7 @@ export async function updateReceiptAtomically(
   actor: AuthUserContext,
   requestId: string,
 ) {
-  const { items, calc } = await resolveAuthoritativeReceiptCalculation(input, actor);
+  const { settings, items, calc } = await resolveAuthoritativeReceiptCalculation(input, actor);
 
   let auditPayload: {
     id: string;
@@ -848,6 +848,7 @@ export async function updateReceiptAtomically(
     prevCustomerName: string;
     nextCustomerName: string;
     prevGrandTotal: number;
+    newPaymentTotalInPaise: number;
   } | null = null;
 
   const updatedDto = await withTransaction(async (session) => {
@@ -865,6 +866,26 @@ export async function updateReceiptAtomically(
         `New total (₹${(calc.grandTotalInPaise / 100).toFixed(2)}) cannot be less than already paid amount (₹${((alreadyPaid + creditAdj) / 100).toFixed(2)}). Refund the excess payment first.`,
       );
     }
+
+    const newPayments =
+      existing.receiptStatus === RECEIPT_STATUS.FINALIZED
+        ? (input.payments ?? []).filter((p: any) => p.amountInPaise > 0)
+        : [];
+    const newPaymentTotalInPaise = newPayments.reduce(
+      (sum: number, p: { amountInPaise: number }) => sum + p.amountInPaise,
+      0,
+    );
+    if (
+      existing.receiptStatus === RECEIPT_STATUS.FINALIZED &&
+      alreadyPaid + creditAdj + newPaymentTotalInPaise > calc.grandTotalInPaise
+    ) {
+      throw new BadRequestError(
+        'Total payment amount cannot exceed the updated receipt grand total.',
+        undefined,
+        'OVERPAYMENT_BLOCKED',
+      );
+    }
+    const nextPaidAmount = alreadyPaid + newPaymentTotalInPaise;
 
     const prevCustomerId = existing.customerId ? String(existing.customerId) : null;
     const prevGrandTotal = existing.grandTotalInPaise;
@@ -926,8 +947,9 @@ export async function updateReceiptAtomically(
     existing.discountInPaise = calc.discountInPaise;
     existing.taxInPaise = calc.taxInPaise;
     existing.grandTotalInPaise = calc.grandTotalInPaise;
-    existing.dueAmountInPaise = calculateDueInPaise(calc.grandTotalInPaise, alreadyPaid, creditAdj);
-    existing.paymentStatus = derivePaymentStatus(calc.grandTotalInPaise, alreadyPaid, creditAdj);
+    existing.paidAmountInPaise = nextPaidAmount;
+    existing.dueAmountInPaise = calculateDueInPaise(calc.grandTotalInPaise, nextPaidAmount, creditAdj);
+    existing.paymentStatus = derivePaymentStatus(calc.grandTotalInPaise, nextPaidAmount, creditAdj);
     if (input.dueDate !== undefined) {
       existing.dueDate = input.dueDate ? new Date(input.dueDate) : null;
     }
@@ -1015,6 +1037,53 @@ export async function updateReceiptAtomically(
           }
         }
       }
+
+      // Record any new full or split payments submitted inside the Edit Receipt modal
+      if (newPayments.length > 0) {
+        const now = new Date();
+        const paymentNumbers = await generatePaymentNumbers(
+          newPayments.length,
+          settings.timezone,
+          session,
+          now,
+        );
+        const paymentDocs = newPayments.map((p: any, idx: number) => ({
+          _id: new mongoose.Types.ObjectId(),
+          paymentNumber: paymentNumbers[idx],
+          customerId: nextCustomerId ? toObjectId(String(nextCustomerId), 'customerId') : null,
+          amountInPaise: p.amountInPaise,
+          refundedAmountInPaise: 0,
+          paymentMethod: String(p.paymentMethod).trim().toUpperCase(),
+          transactionReference: p.transactionReference?.trim() ?? '',
+          transactionStatus: PAYMENT_TRANSACTION_STATUS.SUCCESS,
+          notes: p.notes?.trim() || `Payment for ${existing.receiptNumber ?? ''}`,
+          recordedBy: toObjectId(actor.id),
+          receivedAt: p.receivedAt ? new Date(p.receivedAt) : now,
+        }));
+        const allocationDocs = paymentDocs.map((p: any) => ({
+          paymentId: p._id,
+          receiptId: id,
+          amountInPaise: p.amountInPaise,
+        }));
+        await PaymentModel.insertMany(paymentDocs, { session });
+        await PaymentAllocationModel.insertMany(allocationDocs, { session });
+
+        if (nextCustomerId) {
+          const ledgerDocs = paymentDocs.map((p: any) => ({
+            customerId: nextCustomerId,
+            paymentId: p._id,
+            receiptId: id,
+            transactionType: LEDGER_TRANSACTION_TYPES.PAYMENT,
+            referenceNumber: p.paymentNumber,
+            description: `Payment received via ${p.paymentMethod}${p.transactionReference ? ` (Ref: ${p.transactionReference})` : ''}`,
+            debitInPaise: 0,
+            creditInPaise: p.amountInPaise,
+            transactionDate: p.receivedAt,
+            recordedBy: toObjectId(actor.id),
+          }));
+          await LedgerEntryModel.insertMany(ledgerDocs, { session });
+        }
+      }
     }
 
     auditPayload = {
@@ -1023,6 +1092,7 @@ export async function updateReceiptAtomically(
       prevCustomerName,
       nextCustomerName: nextCustomerSnapshot.name,
       prevGrandTotal,
+      newPaymentTotalInPaise,
     };
 
     return toFastReceiptDTO(existing.toObject());
@@ -1036,6 +1106,7 @@ export async function updateReceiptAtomically(
       prevCustomerName: string;
       nextCustomerName: string;
       prevGrandTotal: number;
+      newPaymentTotalInPaise: number;
     };
     void recordAudit({
       userId: actor.id,
@@ -1049,6 +1120,7 @@ export async function updateReceiptAtomically(
         newCustomerName: info.nextCustomerName,
         previousGrandTotalInPaise: info.prevGrandTotal,
         newGrandTotalInPaise: calc.grandTotalInPaise,
+        newPaymentTotalInPaise: info.newPaymentTotalInPaise,
         itemsCount: items.length,
       },
       requestId,

@@ -68,10 +68,8 @@ export function CreateReceiptPage() {
   const printRef = useRef<HTMLDivElement>(null);
 
   const locationState = location.state as {
-    duplicateFrom?: ReceiptDTO;
     editReceipt?: ReceiptDTO;
   } | null;
-  const duplicateFrom = locationState?.duplicateFrom;
   const editReceipt = locationState?.editReceipt;
   const isEditing = Boolean(editReceipt);
 
@@ -111,33 +109,29 @@ export function CreateReceiptPage() {
     queryFn: async () => (await api.get('/services?status=active')).data.data as ServiceDTO[],
   });
 
-  // Hydrate duplicate or edit receipt once
+  // Hydrate edit receipt once (if opened directly via state)
   useEffect(() => {
-    const source = editReceipt ?? duplicateFrom;
-    if (!source) return;
-    setCustomerName(source.customerSnapshot.name);
-    setCustomerPhone(source.customerSnapshot.phone);
-    setCustomerAddress(source.customerSnapshot.address);
-    if (editReceipt) {
-      setDueDate(editReceipt.dueDate ? editReceipt.dueDate.slice(0, 10) : '');
-      if (editReceipt.shopSnapshot?.paperWidth) {
-        setPaperWidth(editReceipt.shopSnapshot.paperWidth);
-      }
+    if (!editReceipt) return;
+    setCustomerName(editReceipt.customerSnapshot.name);
+    setCustomerPhone(editReceipt.customerSnapshot.phone);
+    setCustomerAddress(editReceipt.customerSnapshot.address);
+    setDueDate(editReceipt.dueDate ? editReceipt.dueDate.slice(0, 10) : '');
+    if (editReceipt.shopSnapshot?.paperWidth) {
+      setPaperWidth(editReceipt.shopSnapshot.paperWidth);
     }
     setLines(
-      source.items.map((item) => ({
+      editReceipt.items.map((item) => ({
         uid: crypto.randomUUID(),
         categoryId: item.categoryId,
         serviceId: item.serviceId,
         quantity: item.quantity,
         weightGrams: item.weightGrams || '',
-        overridePriceRupees:
-          editReceipt && item.priceOverridden ? paiseToRupeesInput(item.unitPriceInPaise) : '',
-        priceOverrideReason: editReceipt && item.priceOverridden ? item.priceOverrideReason || '' : '',
+        overridePriceRupees: item.priceOverridden ? paiseToRupeesInput(item.unitPriceInPaise) : '',
+        priceOverrideReason: item.priceOverridden ? item.priceOverrideReason || '' : '',
       })),
     );
-    setIsDirty(Boolean(duplicateFrom));
-  }, [duplicateFrom, editReceipt]);
+    setIsDirty(false);
+  }, [editReceipt]);
 
   // Warn before unloading tab with unsaved billing items
   useEffect(() => {

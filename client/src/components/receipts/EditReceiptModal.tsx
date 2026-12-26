@@ -32,6 +32,13 @@ interface DraftLine {
   priceOverrideReason: string;
 }
 
+interface PaymentLine {
+  uid: string;
+  paymentMethod: string;
+  amountRupees: string;
+  transactionReference: string;
+}
+
 interface EditReceiptModalProps {
   receipt: ReceiptDTO | null;
   paperWidth: PaperWidth;
@@ -58,6 +65,7 @@ export function EditReceiptModal({
   const [customerAddress, setCustomerAddress] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [lines, setLines] = useState<DraftLine[]>([]);
+  const [payments, setPayments] = useState<PaymentLine[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   const { data: services = [] } = useQuery({
@@ -73,6 +81,7 @@ export function EditReceiptModal({
     setCustomerPhone(receipt.customerSnapshot.phone);
     setCustomerAddress(receipt.customerSnapshot.address);
     setDueDate(receipt.dueDate ? receipt.dueDate.slice(0, 10) : '');
+    setPayments([]);
     setLines(
       receipt.items.map((item) => ({
         uid: crypto.randomUUID(),
@@ -141,10 +150,13 @@ export function EditReceiptModal({
 
   const alreadyPaidPaise = receipt?.paidAmountInPaise ?? 0;
   const grandTotalPaise = previewCalc.result?.grandTotalInPaise ?? 0;
-  const currentDuePaise = Math.max(0, grandTotalPaise - alreadyPaidPaise);
+  const remainingBeforeNewPaymentsPaise = Math.max(0, grandTotalPaise - alreadyPaidPaise);
+  const newPaymentTotalPaise = payments.reduce((sum, p) => sum + rupeesInputToPaise(p.amountRupees), 0);
+  const totalPaidPaise = alreadyPaidPaise + newPaymentTotalPaise;
+  const currentDuePaise = Math.max(0, grandTotalPaise - totalPaidPaise);
   const paymentStatus = derivePaymentStatus(
     grandTotalPaise,
-    Math.min(alreadyPaidPaise, grandTotalPaise),
+    Math.min(totalPaidPaise, grandTotalPaise),
   );
 
   const addRow = () => {
@@ -182,6 +194,10 @@ export function EditReceiptModal({
       );
       return;
     }
+    if (totalPaidPaise > grandTotalPaise) {
+      toast.error('Total payment amount cannot exceed the updated receipt grand total.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -204,7 +220,16 @@ export function EditReceiptModal({
             : {}),
         })),
         overallDiscount: null,
-        payments: [],
+        payments:
+          receipt.receiptStatus === 'FINALIZED'
+            ? payments
+                .filter((p) => rupeesInputToPaise(p.amountRupees) > 0)
+                .map((p) => ({
+                  paymentMethod: p.paymentMethod,
+                  amountInPaise: rupeesInputToPaise(p.amountRupees),
+                  transactionReference: p.transactionReference.trim(),
+                }))
+            : [],
         customerReference: '',
         notes: '',
         dueDate: dueDate || null,
@@ -622,10 +647,127 @@ export function EditReceiptModal({
                 <span>Updated Grand Total</span>
                 <span>{formatINR(grandTotalPaise)}</span>
               </div>
+
+              {receipt.receiptStatus === 'FINALIZED' && (remainingBeforeNewPaymentsPaise > 0 || payments.length > 0) && (
+                <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      Payments Received Now
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPayments([
+                            {
+                              uid: crypto.randomUUID(),
+                              paymentMethod: settings?.paymentMethods?.[0] || 'CASH',
+                              amountRupees: paiseToRupeesInput(remainingBeforeNewPaymentsPaise),
+                              transactionReference: '',
+                            },
+                          ])
+                        }
+                        className="text-[11px] font-medium text-[#16A34A] hover:underline"
+                      >
+                        Mark Full Paid
+                      </button>
+                      <span className="text-slate-300">|</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPayments((p) => [
+                            ...p,
+                            {
+                              uid: crypto.randomUUID(),
+                              paymentMethod: settings?.paymentMethods?.[0] || 'CASH',
+                              amountRupees: '',
+                              transactionReference: '',
+                            },
+                          ])
+                        }
+                        className="text-[11px] font-medium text-[#8A6D29] hover:underline dark:text-[#F5D76E]"
+                      >
+                        + Split
+                      </button>
+                    </div>
+                  </div>
+
+                  {payments.map((p) => (
+                    <div
+                      key={p.uid}
+                      className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900"
+                    >
+                      <div className="flex gap-1.5">
+                        <Select
+                          value={p.paymentMethod}
+                          onChange={(e) =>
+                            setPayments((prev) =>
+                              prev.map((x) =>
+                                x.uid === p.uid ? { ...x, paymentMethod: e.target.value } : x,
+                              ),
+                            )
+                          }
+                          className="h-8 text-xs"
+                        >
+                          {(settings?.paymentMethods ?? ['CASH', 'UPI', 'CARD', 'BANK_TRANSFER', 'OTHER']).map(
+                            (m) => (
+                              <option key={m} value={m}>
+                                {m}
+                              </option>
+                            ),
+                          )}
+                        </Select>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="Amount"
+                          value={p.amountRupees}
+                          onChange={(e) =>
+                            setPayments((prev) =>
+                              prev.map((x) =>
+                                x.uid === p.uid ? { ...x, amountRupees: e.target.value } : x,
+                              ),
+                            )
+                          }
+                          className="h-8 w-28 text-right text-xs tabular-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setPayments((prev) => prev.filter((x) => x.uid !== p.uid))}
+                          className="px-1 text-slate-400 hover:text-red-600"
+                          aria-label="Remove payment"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <Input
+                        placeholder="Transaction reference (UPI / Card / Bank ref)"
+                        value={p.transactionReference}
+                        onChange={(e) =>
+                          setPayments((prev) =>
+                            prev.map((x) =>
+                              x.uid === p.uid ? { ...x, transactionReference: e.target.value } : x,
+                            ),
+                          )
+                        }
+                        className="h-7 text-[11px]"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="flex justify-between font-medium text-[#16A34A]">
                 <span>Already Paid</span>
                 <span>{formatINR(alreadyPaidPaise)}</span>
               </div>
+              {newPaymentTotalPaise > 0 && (
+                <div className="flex justify-between font-medium text-[#16A34A]">
+                  <span>New Payment Now</span>
+                  <span>+{formatINR(newPaymentTotalPaise)}</span>
+                </div>
+              )}
               <div className="flex justify-between font-semibold text-[#D97706]">
                 <span>Updated Receipt Due</span>
                 <span>{formatINR(currentDuePaise)}</span>
@@ -636,10 +778,12 @@ export function EditReceiptModal({
               </div>
             </div>
 
-            <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-[11px] text-amber-800 dark:text-amber-300">
-              Existing recorded payments stay untouched. Use Record Payment or Outstanding Dues to
-              collect additional amounts or refunds.
-            </div>
+            {alreadyPaidPaise > 0 && (
+              <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-[11px] text-amber-800 dark:text-amber-300">
+                Previously recorded payments stay untouched. Any payments entered above are added as
+                new transactions when you save.
+              </div>
+            )}
           </div>
 
           {/* Actions */}

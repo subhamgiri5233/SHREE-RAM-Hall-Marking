@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, Edit3, History, Layers, Plus, Power, Trash2 } from 'lucide-react';
+import { Edit3, History, Layers, Plus, Power, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   DEFAULT_BILLING_UNITS,
@@ -120,17 +120,6 @@ export function ServicesPage() {
     }
   };
 
-  const duplicateItem = async (svc: ServiceDTO) => {
-    try {
-      await api.post(`/services/${svc.id}/duplicate`);
-      toast.success('Item duplicated.');
-      queryClient.invalidateQueries({ queryKey: ['services'] });
-      queryClient.invalidateQueries({ queryKey: ['services-active'] });
-    } catch (err) {
-      toast.error(getApiErrorMessage(err));
-    }
-  };
-
   const toggleStatus = async (svc: ServiceDTO) => {
     try {
       await api.patch(`/services/${svc.id}/status`, { isActive: !svc.isActive });
@@ -236,14 +225,6 @@ export function ServicesPage() {
                       </Button>
                       <button
                         type="button"
-                        title="Duplicate"
-                        onClick={() => void duplicateItem(s)}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"
-                      >
-                        <Copy className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
                         title={s.isActive ? 'Disable' : 'Enable'}
                         onClick={() => void toggleStatus(s)}
                         className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"
@@ -319,14 +300,6 @@ export function ServicesPage() {
                               className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              title="Duplicate"
-                              onClick={() => void duplicateItem(s)}
-                              className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
-                            >
-                              <Copy className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
