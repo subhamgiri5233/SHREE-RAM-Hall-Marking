@@ -130,7 +130,7 @@ export function Card({
 }
 
 const badgeVariants = cva(
-  'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-wide',
+  'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-wide',
   {
     variants: {
       variant: {
@@ -165,6 +165,7 @@ export function StatusBadge({ status }: { status: string }) {
     case 'FINALIZED':
       return <Badge variant="success">{status.replace('_', ' ')}</Badge>;
     case 'PARTIALLY_PAID':
+      return <Badge variant="warning">PARTIAL</Badge>;
     case 'DRAFT':
       return <Badge variant="warning">{status.replace('_', ' ')}</Badge>;
     case 'UNPAID':
