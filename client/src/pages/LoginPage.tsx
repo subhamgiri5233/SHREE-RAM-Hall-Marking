@@ -18,6 +18,7 @@ import { useAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/utils';
 import { Button, Input, Label } from '@/components/ui';
+import { GoldTickerTape } from '@/components/common/GoldTickerTape';
 import './LoginPage.css';
 
 export function LoginPage() {
@@ -197,6 +198,9 @@ export function LoginPage() {
           <span>Staff Login</span>
         </button>
       </header>
+
+      {/* Official free TradingView Ticker Tape (indicative / delayed) */}
+      <GoldTickerTape />
 
       {/* Main Hero */}
       <main className="sr-login-main">

@@ -56,7 +56,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto auto 1fr auto;
   overflow-x: clip;
   background-color: var(--sr-midnight);
   color: var(--sr-ivory);
@@ -199,6 +199,83 @@
 .sr-login-nav-btn:focus-visible {
   outline: 2px solid var(--sr-gold-bright);
   outline-offset: 2px;
+}
+
+/* Official TradingView Ticker Tape Strip below header */
+.sr-login-ticker {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: clamp(0.6rem, 1.4vw, 1.1rem);
+  padding: 0 var(--sr-pad-x);
+  background: rgba(14, 10, 8, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-top: 1px solid rgba(199, 160, 75, 0.34);
+  border-bottom: 1px solid rgba(199, 160, 75, 0.34);
+}
+
+.sr-login-ticker-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e8c670;
+  white-space: nowrap;
+}
+
+.sr-login-ticker-sep {
+  width: 1px;
+  height: 20px;
+  flex-shrink: 0;
+  background: rgba(199, 160, 75, 0.32);
+}
+
+.sr-login-ticker-widget {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.sr-login-ticker-widget .tradingview-widget-container {
+  width: 100%;
+}
+
+.sr-login-ticker-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
+  color: rgba(248, 240, 226, 0.68);
+  white-space: nowrap;
+}
+
+.sr-login-ticker-dot {
+  color: rgba(199, 160, 75, 0.65);
+}
+
+.sr-login-ticker-attr {
+  color: rgba(232, 198, 112, 0.9);
+  text-decoration: none;
+  font-weight: 500;
+  transition: color 160ms ease;
+}
+
+.sr-login-ticker-attr:hover {
+  color: #f7dfa0;
+  text-decoration: underline;
 }
 
 /* Vertically centred Hero inside full-viewport 1fr track */
@@ -653,6 +730,29 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 0.65rem;
+  }
+
+  .sr-login-ticker {
+    flex-wrap: wrap;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+    gap: 0.25rem 0.65rem;
+  }
+
+  .sr-login-ticker-sep,
+  .sr-login-ticker-meta-sep {
+    display: none;
+  }
+
+  .sr-login-ticker-widget {
+    order: 3;
+    flex-basis: 100%;
+    min-height: 44px;
+  }
+
+  .sr-login-ticker-meta {
+    margin-left: auto;
+    font-size: 0.64rem;
   }
 
   .sr-login-cta {
