@@ -447,6 +447,7 @@
   width: 100%;
   max-width: 424px;
   max-height: calc(100dvh - 2rem);
+  overflow-x: hidden;
   overflow-y: auto;
   border-radius: 18px;
   border: 1px solid #1e293b;
@@ -461,7 +462,6 @@
 .sr-login-modal-accent {
   height: 3px;
   width: 100%;
-  border-radius: 18px 18px 0 0;
   background: linear-gradient(90deg, #8f702d, #f5d76e, #8f702d);
 }
 
@@ -512,6 +512,18 @@
   border-color: #c6a75e !important;
   box-shadow: 0 0 0 2px rgba(198, 167, 94, 0.22) !important;
   outline: none !important;
+}
+
+/* Prevent browser autofill from turning dark inputs pale yellow */
+.sr-login-modal input:-webkit-autofill,
+.sr-login-modal input:-webkit-autofill:hover,
+.sr-login-modal input:-webkit-autofill:focus,
+.sr-login-modal input:autofill {
+  -webkit-box-shadow: 0 0 0 1000px #0b1120 inset !important;
+  box-shadow: 0 0 0 1000px #0b1120 inset !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  caret-color: #f8fafc !important;
+  transition: background-color 9999s ease-in-out 0s;
 }
 
 .sr-login-modal-submit {

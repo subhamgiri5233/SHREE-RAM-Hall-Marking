@@ -298,13 +298,11 @@ export function LoginPage() {
 
             <div className="p-6 sm:p-8">
               <div className="mb-6 flex flex-col items-center text-center">
-                <div className="mb-3 rounded-xl border border-[#C6A75E]/60 bg-[#070B14] p-0.5 shadow-md">
-                  <img
-                    src="/branding/sr-mark.png"
-                    alt="SR Logo"
-                    className="h-14 w-14 rounded-[10px]"
-                  />
-                </div>
+                <img
+                  src="/branding/sr-mark.png"
+                  alt="SR Logo"
+                  className="mb-3 h-14 w-14 rounded-xl"
+                />
                 <div className="mb-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E5C96F]">
                   Sree Ram Assay &amp; Hallmarking Centre
                 </div>
