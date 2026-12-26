@@ -119,9 +119,11 @@ export function createApp() {
     res.json({ status: 'ok', service: 'shree-ram-hallmark-api', timestamp: new Date().toISOString() });
   });
 
-  // OpenAPI / Swagger docs
-  app.get('/api/docs.json', (_req, res) => res.json(openApiSpec));
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
+  // OpenAPI / Swagger docs — restricted to non-production environments only
+  if (env.NODE_ENV !== 'production') {
+    app.get('/api/docs.json', (_req, res) => res.json(openApiSpec));
+    app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
+  }
 
   // Versioned REST API v1
   const v1 = express.Router();

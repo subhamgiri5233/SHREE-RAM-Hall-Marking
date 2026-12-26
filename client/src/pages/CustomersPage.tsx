@@ -237,7 +237,8 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
         email: form.email.trim(),
         address: form.address.trim(),
         notes: form.notes.trim(),
-        creditLimitInPaise: rupeesInputToPaise(form.creditLimitRupees || '0'),
+        // Preserve existing stored creditLimitInPaise untouched on edit (since Zod .partial() still applies .default(0)).
+        creditLimitInPaise: editing ? (editing.creditLimitInPaise ?? 0) : 0,
       };
       if (editing) {
         await api.patch(`/customers/${editing.id}`, payload);
@@ -691,25 +692,13 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
               />
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <Label>Email</Label>
-              <Input
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label>Credit Limit (₹)</Label>
-              <Input
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.creditLimitRupees}
-                onChange={(e) => setForm({ ...form, creditLimitRupees: e.target.value })}
-              />
-            </div>
+          <div>
+            <Label>Email</Label>
+            <Input
+              type="email"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
           </div>
           <div>
             <Label>Address</Label>
