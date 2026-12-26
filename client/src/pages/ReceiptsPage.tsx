@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReactToPrint } from 'react-to-print';
@@ -44,6 +44,7 @@ import {
   StatusBadge,
 } from '@/components/ui';
 import { ReceiptTemplate } from '@/components/receipts/ReceiptTemplate';
+import { EditReceiptModal } from '@/components/receipts/EditReceiptModal';
 
 export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const { settings, can, isOwner } = useAuth();
@@ -72,6 +73,9 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const [deleteModalReceipt, setDeleteModalReceipt] = useState<ReceiptDTO | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [editModalReceipt, setEditModalReceipt] = useState<ReceiptDTO | null>(null);
+  const pendingPrintIdRef = useRef<string | null>(null);
+
   const qs = new URLSearchParams({
     page: String(page),
     limit: '20',
@@ -95,6 +99,17 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
     pageStyle:
       '@page { margin: 2mm; } html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; text-align: center !important; } .printable-receipt { display: block !important; margin-left: auto !important; margin-right: auto !important; text-align: left !important; float: none !important; position: static !important; border: none !important; box-shadow: none !important; }',
   });
+
+  useEffect(() => {
+    if (
+      pendingPrintIdRef.current &&
+      activeReceipt?.id === pendingPrintIdRef.current &&
+      printRef.current
+    ) {
+      pendingPrintIdRef.current = null;
+      requestAnimationFrame(() => triggerPrint());
+    }
+  }, [activeReceipt, triggerPrint]);
 
   const openAndPrint = async (r: ReceiptDTO) => {
     setActiveReceipt(r);
@@ -352,7 +367,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                     <button
                       type="button"
                       title="Edit Receipt"
-                      onClick={() => navigate('/receipts/new', { state: { editReceipt: r } })}
+                      onClick={() => setEditModalReceipt(r)}
                       className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#C6A75E]/60 text-[#9A7B32] dark:text-[#F5D76E]"
                     >
                       <Edit3 className="h-4 w-4" />
@@ -492,7 +507,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                           <button
                             type="button"
                             title="Edit Receipt"
-                            onClick={() => navigate('/receipts/new', { state: { editReceipt: r } })}
+                            onClick={() => setEditModalReceipt(r)}
                             className="rounded p-1.5 text-[#9A7B32] hover:bg-amber-50 dark:text-[#F5D76E] dark:hover:bg-slate-800"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
@@ -636,6 +651,20 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
           </form>
         )}
       </Modal>
+
+      {/* Edit Receipt Modal */}
+      <EditReceiptModal
+        receipt={editModalReceipt}
+        paperWidth={paperWidth}
+        onClose={() => setEditModalReceipt(null)}
+        onSaved={(updated, action) => {
+          if (action === 'print') {
+            pendingPrintIdRef.current = updated.id;
+            setPrintDuplicate(false);
+            setActiveReceipt(updated);
+          }
+        }}
+      />
 
       {/* Delete Receipt Modal */}
       <Modal
