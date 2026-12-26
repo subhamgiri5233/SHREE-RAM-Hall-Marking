@@ -264,6 +264,12 @@ export function LoginPage() {
             <span>
               © {new Date().getFullYear()} SREE RAM ASSAY AND HALLMARKING CENTRE. All rights reserved.
             </span>
+            <span className="sr-login-footer-sep" aria-hidden="true">
+              |
+            </span>
+            <span className="sr-login-credit">
+              Developed by <span className="sr-login-credit-name">Subham</span>
+            </span>
           </div>
           <span className="sr-login-footer-line sr-login-footer-line--right" aria-hidden="true" />
         </footer>
@@ -297,26 +303,26 @@ export function LoginPage() {
 
             <div className="p-6 sm:p-8">
               <div className="mb-6 flex flex-col items-center text-center">
-                <div className="mb-3 rounded-xl border border-[#C7A04B]/60 bg-[#14110F] p-0.5 shadow-md">
+                <div className="mb-3 rounded-xl border border-[#C6A75E]/60 bg-[#070B14] p-0.5 shadow-md">
                   <img
                     src="/branding/sr-mark.png"
                     alt="SR Logo"
                     className="h-14 w-14 rounded-[10px]"
                   />
                 </div>
-                <div className="mb-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#8A6820]">
+                <div className="mb-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E5C96F]">
                   Sree Ram Assay &amp; Hallmarking Centre
                 </div>
 
                 <h2
                   id="sr-login-modal-heading"
-                  className="sr-login-serif text-2xl font-bold tracking-tight text-[#14110F]"
+                  className="text-2xl font-bold tracking-tight text-white"
                 >
                   {mode === 'login' && 'Welcome back'}
                   {mode === 'forgot' && 'Reset password'}
                   {mode === 'reset' && 'Set new password'}
                 </h2>
-                <p className="mt-1.5 text-xs text-[#6B5C50]">
+                <p className="mt-1.5 text-xs text-slate-400">
                   {mode === 'login' && 'Sign in to access your hallmarking workspace.'}
                   {mode === 'forgot' && 'Enter your registered email to receive a reset token.'}
                   {mode === 'reset' && 'Enter the reset token and a new password (12+ characters).'}
@@ -330,7 +336,7 @@ export function LoginPage() {
                       Username or Email
                     </Label>
                     <div className="relative">
-                      <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C7E72]" />
+                      <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <Input
                         ref={initialFocusRef}
                         id="usernameOrEmail"
@@ -353,13 +359,13 @@ export function LoginPage() {
                       <button
                         type="button"
                         onClick={() => setMode('forgot')}
-                        className="text-[11px] font-semibold text-[#8A6820] hover:underline"
+                        className="text-[11px] font-medium text-[#E5C96F] hover:underline"
                       >
                         Forgot password?
                       </button>
                     </div>
                     <div className="relative">
-                      <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C7E72]" />
+                      <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <Input
                         id="password"
                         name="password"
@@ -375,7 +381,7 @@ export function LoginPage() {
                         type="button"
                         onClick={() => setShowPassword((s) => !s)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7A6B5E] transition hover:text-[#14110F]"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-200"
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
@@ -438,7 +444,7 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setMode('login')}
-                    className="block w-full text-center text-xs font-medium text-[#6B5C50] hover:text-[#14110F]"
+                    className="block w-full text-center text-xs font-medium text-slate-400 hover:text-white"
                   >
                     Back to sign in
                   </button>
@@ -485,7 +491,7 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setMode('login')}
-                    className="block w-full text-center text-xs font-medium text-[#6B5C50] hover:text-[#14110F]"
+                    className="block w-full text-center text-xs font-medium text-slate-400 hover:text-white"
                   >
                     Back to sign in
                   </button>
@@ -494,7 +500,7 @@ export function LoginPage() {
             </div>
 
             <div className="sr-login-modal-footer flex items-center justify-center gap-2 px-6 py-3 text-[11px]">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#9C762C]" />
+              <ShieldCheck className="h-3.5 w-3.5 text-[#C6A75E]" />
               <span>Protected access · Authorized centre staff only</span>
             </div>
           </div>

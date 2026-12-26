@@ -75,12 +75,10 @@
 .sr-login-bg {
   position: absolute;
   inset: 0;
-  background-image: url('/branding/login-bg.jpg');
+  background-image: url('/branding/login-bg.jpg?v=2');
   background-size: cover;
   background-position: 70% 48%;
   background-repeat: no-repeat;
-  /* Lift gold stamp, 916 rings, and burgundy velvet richness without washing shadows */
-  filter: brightness(1.13) contrast(1.06) saturate(1.16);
   transform-origin: 68% 52%;
   will-change: transform;
   animation: srLoginBgDrift 28s ease-in-out infinite alternate;
@@ -410,7 +408,23 @@
   color: rgba(212, 174, 88, 0.62);
 }
 
-/* Modal Backdrop & Warm Ivory Card (unchanged behaviour & styling) */
+.sr-login-credit {
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  color: rgba(248, 240, 226, 0.68);
+  white-space: nowrap;
+}
+
+.sr-login-credit-name {
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 0.76rem;
+  letter-spacing: 0.05em;
+  color: #e8c670;
+}
+
+/* Login Popup Modal — restored previous dark navy luxury card theme */
 .sr-login-backdrop {
   position: fixed;
   inset: 0;
@@ -419,7 +433,7 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgba(12, 9, 8, 0.72);
+  background: rgba(7, 11, 20, 0.72);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   animation: srLoginBackdropIn 200ms ease-out forwards;
@@ -428,23 +442,24 @@
 .sr-login-modal {
   position: relative;
   width: 100%;
-  max-width: 432px;
+  max-width: 424px;
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
   border-radius: 18px;
-  border: 1px solid rgba(199, 160, 75, 0.55);
-  background: linear-gradient(180deg, #fbf6ec 0%, var(--sr-ivory) 100%);
-  color: #1c1714;
+  border: 1px solid #1e293b;
+  background: #0f172a;
+  color: #f1f5f9;
   box-shadow:
-    0 32px 80px rgba(0, 0, 0, 0.65),
-    0 0 0 1px rgba(255, 250, 238, 0.45) inset;
+    0 32px 80px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(198, 167, 94, 0.12);
   animation: srLoginModalIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .sr-login-modal-accent {
-  height: 4px;
+  height: 3px;
   width: 100%;
-  background: linear-gradient(90deg, var(--sr-burgundy), var(--sr-gold), var(--sr-burgundy));
+  border-radius: 18px 18px 0 0;
+  background: linear-gradient(90deg, #8f702d, #f5d76e, #8f702d);
 }
 
 .sr-login-modal-close {
@@ -458,54 +473,49 @@
   width: 34px;
   height: 34px;
   border-radius: 999px;
-  border: 1px solid rgba(74, 30, 40, 0.16);
-  background: rgba(255, 255, 255, 0.72);
-  color: #4a3f37;
+  border: 1px solid #334155;
+  background: rgba(15, 23, 42, 0.85);
+  color: #94a3b8;
   cursor: pointer;
   transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
 }
 
 .sr-login-modal-close:hover {
-  background: #ffffff;
-  border-color: rgba(199, 160, 75, 0.7);
-  color: var(--sr-midnight);
+  background: #1e293b;
+  border-color: rgba(198, 167, 94, 0.65);
+  color: #ffffff;
 }
 
 .sr-login-modal-close:focus-visible {
-  outline: 2px solid var(--sr-gold-deep);
+  outline: 2px solid #e5c96f;
   outline-offset: 2px;
 }
 
 .sr-login-modal label {
-  color: #2d241e !important;
+  color: #e2e8f0 !important;
 }
 
 .sr-login-modal input {
-  background-color: #ffffff !important;
-  border-color: rgba(156, 118, 44, 0.3) !important;
-  color: #14110f !important;
+  background-color: #0b1120 !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
 }
 
 .sr-login-modal input::placeholder {
-  color: #8c7e72 !important;
+  color: #64748b !important;
 }
 
 .sr-login-modal input:focus {
-  border-color: var(--sr-gold) !important;
-  box-shadow: 0 0 0 2px rgba(199, 160, 75, 0.24) !important;
+  border-color: #c6a75e !important;
+  box-shadow: 0 0 0 2px rgba(198, 167, 94, 0.22) !important;
   outline: none !important;
 }
 
 .sr-login-modal-submit {
-  background: linear-gradient(
-    180deg,
-    #d2a447 0%,
-    #a87725 48%,
-    #8c5e18 100%
-  ) !important;
-  border: 1px solid rgba(156, 118, 44, 0.65) !important;
-  color: #fffbf2 !important;
-  box-shadow: 0 8px 20px rgba(96, 62, 16, 0.28) !important;
+  background: linear-gradient(90deg, #c6a75e 0%, #dfc16e 50%, #c6a75e 100%) !important;
+  border: none !important;
+  color: #0f172a !important;
+  box-shadow: 0 8px 20px rgba(198, 167, 94, 0.2) !important;
 }
 
 .sr-login-modal-submit:hover {
@@ -513,9 +523,9 @@
 }
 
 .sr-login-modal-footer {
-  border-top: 1px solid rgba(199, 160, 75, 0.25);
-  background: rgba(74, 30, 40, 0.04);
-  color: #5b4d42;
+  border-top: 1px solid rgba(30, 41, 59, 0.9);
+  background: rgba(11, 17, 32, 0.65);
+  color: #94a3b8;
 }
 
 /* Ultrawide (e.g. 2560x1440): keep stamp & rings cleanly framed right of hero */
