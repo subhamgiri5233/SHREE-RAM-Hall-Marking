@@ -32,7 +32,7 @@ import {
 import { hasPermission, type AuthUserContext } from '../../middleware/index.js';
 import {
   generateCustomerCode,
-  generatePaymentNumber,
+  generatePaymentNumbers,
   generateReceiptNumber,
 } from '../../services/counter.service.js';
 import { recordAudit } from '../../services/audit.service.js';
@@ -76,6 +76,25 @@ export function toReceiptDTO(r: any): ReceiptDTO {
     createdAt: new Date(r.createdAt).toISOString(),
     updatedAt: new Date(r.updatedAt).toISOString(),
   };
+}
+
+/**
+ * Omit large embedded base64 receiptLogo strings from JSON mutation responses.
+ * The logo stays persisted inside MongoDB shopSnapshot for PDFs/audit snapshots,
+ * while the client already holds the live logo in AuthContext settings.
+ */
+function toFastReceiptDTO(r: any): ReceiptDTO {
+  const dto = toReceiptDTO(r);
+  if (dto.shopSnapshot?.receiptLogo?.startsWith('data:')) {
+    return {
+      ...dto,
+      shopSnapshot: {
+        ...dto.shopSnapshot,
+        receiptLogo: '',
+      },
+    };
+  }
+  return dto;
 }
 
 interface BuildReceiptItemsInput {
@@ -244,24 +263,20 @@ async function resolveOrCreateCustomerInSession(
     return null;
   }
 
-  let matched = null;
-  if (rawPhone) {
-    matched = await CustomerModel.findOne({ isActive: true, name: rawName, phone: rawPhone })
-      .collation({ locale: 'en', strength: 2 })
-      .session(session)
-      .exec();
-    if (!matched) {
-      matched = await CustomerModel.findOne({ isActive: true, name: rawName, phone: '' })
-        .collation({ locale: 'en', strength: 2 })
-        .session(session)
-        .exec();
-    }
-  } else {
-    matched = await CustomerModel.findOne({ isActive: true, name: rawName, phone: '' })
-      .collation({ locale: 'en', strength: 2 })
-      .session(session)
-      .exec();
-  }
+  // Single indexed case-insensitive lookup (prefers exact phone match over blank phone)
+  const phoneFilter = rawPhone ? { $in: [rawPhone, ''] } : '';
+  const candidates = await CustomerModel.find({
+    isActive: true,
+    name: rawName,
+    phone: phoneFilter,
+  })
+    .collation({ locale: 'en', strength: 2 })
+    .limit(2)
+    .session(session)
+    .exec();
+
+  let matched =
+    (rawPhone ? candidates.find((c) => c.phone === rawPhone) : null) ?? candidates[0] ?? null;
 
   if (!matched) {
     const customerCode = await generateCustomerCode(session);
@@ -307,14 +322,16 @@ async function resolveOrCreateCustomerInSession(
 
 export async function createReceipt(input: any, actor: AuthUserContext, requestId: string) {
   const idempotencyKey = input.idempotencyKey;
-  if (idempotencyKey) {
-    const existing = await ReceiptModel.findOne({ idempotencyKey }).lean();
-    if (existing) {
-      return { receipt: toReceiptDTO(existing), idempotentReplay: true };
-    }
+  // Run idempotency check and authoritative service/price calculation concurrently
+  const [existing, calcBundle] = await Promise.all([
+    idempotencyKey ? ReceiptModel.findOne({ idempotencyKey }).lean() : Promise.resolve(null),
+    resolveAuthoritativeReceiptCalculation(input, actor),
+  ]);
+  if (existing) {
+    return { receipt: toFastReceiptDTO(existing), idempotentReplay: true };
   }
 
-  const { settings, items, calc } = await resolveAuthoritativeReceiptCalculation(input, actor);
+  const { settings, items, calc } = calcBundle;
 
   const initialCustomerSnapshot = {
     customerCode: '',
@@ -370,65 +387,52 @@ export async function createReceipt(input: any, actor: AuthUserContext, requestI
     let customerId = null;
     let customerSnapshot = initialCustomerSnapshot;
 
-    // 1. Resolve customer + atomic counters concurrently inside the same transaction
+    // 1. Run all session-scoped operations sequentially (MongoDB ClientSession forbids concurrent
+    //    operations inside a transaction and can otherwise trigger WriteConflict retries).
     const receiptId = new mongoose.Types.ObjectId();
-    const resolveCustomerPromise = (async () => {
-      if (input.customerId) {
-        const cust = await CustomerModel.findById(toObjectId(input.customerId, 'customerId'))
-          .session(session)
-          .lean();
-        if (!cust) throw new NotFoundError('Selected customer not found.');
-        return {
-          id: cust._id,
-          snapshot: {
-            customerCode: cust.customerCode,
-            name: cust.name,
-            businessName: cust.businessName,
-            address: cust.address,
-            phone: cust.phone,
-            email: cust.email,
-          },
+    if (input.customerId) {
+      const cust = await CustomerModel.findById(toObjectId(input.customerId, 'customerId'))
+        .session(session)
+        .lean();
+      if (!cust) throw new NotFoundError('Selected customer not found.');
+      customerId = cust._id;
+      customerSnapshot = {
+        customerCode: cust.customerCode,
+        name: cust.name,
+        businessName: cust.businessName,
+        address: cust.address,
+        phone: cust.phone,
+        email: cust.email,
+      };
+    } else if (isFinalized && input.walkInCustomer?.name?.trim()) {
+      const matched = await resolveOrCreateCustomerInSession(input.walkInCustomer, session);
+      if (matched) {
+        customerId = matched._id;
+        customerSnapshot = {
+          customerCode: matched.customerCode,
+          name: matched.name,
+          businessName: matched.businessName,
+          address: input.walkInCustomer.address?.trim() || matched.address,
+          phone: input.walkInCustomer.phone?.trim() || matched.phone,
+          email: matched.email,
         };
       }
-      if (isFinalized && input.walkInCustomer?.name?.trim()) {
-        const matched = await resolveOrCreateCustomerInSession(input.walkInCustomer, session);
-        if (matched) {
-          return {
-            id: matched._id,
-            snapshot: {
-              customerCode: matched.customerCode,
-              name: matched.name,
-              businessName: matched.businessName,
-              address: input.walkInCustomer.address?.trim() || matched.address,
-              phone: input.walkInCustomer.phone?.trim() || matched.phone,
-              email: matched.email,
-            },
-          };
-        }
-      }
-      return { id: null, snapshot: initialCustomerSnapshot };
-    })();
+    }
 
-    const [resolvedCustomer, receiptNumber, paymentNumbers] = await Promise.all([
-      resolveCustomerPromise,
-      isFinalized
-        ? generateReceiptNumber(settings.receiptPrefix, settings.timezone, session, now)
-        : Promise.resolve(null),
+    const receiptNumber = isFinalized
+      ? await generateReceiptNumber(settings.receiptPrefix, settings.timezone, session, now)
+      : null;
+
+    // Single atomic counter bump for all split payments instead of N round-trips
+    const paymentNumbers =
       isFinalized && payments.length > 0
-        ? Promise.all(
-            payments.map((p: any) =>
-              generatePaymentNumber(
-                settings.timezone,
-                session,
-                p.receivedAt ? new Date(p.receivedAt) : now,
-              ),
-            ),
+        ? await generatePaymentNumbers(
+            payments.length,
+            settings.timezone,
+            session,
+            payments[0]?.receivedAt ? new Date(payments[0].receivedAt) : now,
           )
-        : Promise.resolve([] as string[]),
-    ]);
-
-    customerId = resolvedCustomer.id;
-    customerSnapshot = resolvedCustomer.snapshot;
+        : ([] as string[]);
 
     const initialDue = calculateDueInPaise(calc.grandTotalInPaise, totalInitialPayment, 0);
     const initialPaymentStatus = derivePaymentStatus(calc.grandTotalInPaise, totalInitialPayment, 0);
@@ -486,52 +490,48 @@ export async function createReceipt(input: any, actor: AuthUserContext, requestI
       }
     }
 
-    const writeOps: Promise<unknown>[] = [
-      ReceiptModel.create(
-        [
-          {
-            _id: receiptId,
-            receiptNumber,
-            customerId,
-            customerSnapshot,
-            shopSnapshot,
-            salespersonSnapshot,
-            items,
-            subtotalInPaise: calc.subtotalInPaise,
-            itemDiscountTotalInPaise: calc.itemDiscountTotalInPaise,
-            overallDiscountType: input.overallDiscount?.type ?? null,
-            overallDiscountValue: input.overallDiscount?.value ?? 0,
-            overallDiscountInPaise: calc.overallDiscountInPaise,
-            discountInPaise: calc.discountInPaise,
-            taxInPaise: calc.taxInPaise,
-            grandTotalInPaise: calc.grandTotalInPaise,
-            paidAmountInPaise: totalInitialPayment,
-            creditAdjustmentInPaise: 0,
-            dueAmountInPaise: initialDue,
-            paymentStatus: initialPaymentStatus,
-            receiptStatus: isFinalized ? RECEIPT_STATUS.FINALIZED : RECEIPT_STATUS.DRAFT,
-            dueDate: defaultDueDate,
-            customerReference: input.customerReference ?? '',
-            notes: input.notes ?? '',
-            createdBy: toObjectId(actor.id),
-            finalizedAt: isFinalized ? now : null,
-            ...(idempotencyKey ? { idempotencyKey } : {}),
-          },
-        ],
-        { session },
-      ),
-    ];
+    const [createdDoc] = await ReceiptModel.create(
+      [
+        {
+          _id: receiptId,
+          receiptNumber,
+          customerId,
+          customerSnapshot,
+          shopSnapshot,
+          salespersonSnapshot,
+          items,
+          subtotalInPaise: calc.subtotalInPaise,
+          itemDiscountTotalInPaise: calc.itemDiscountTotalInPaise,
+          overallDiscountType: input.overallDiscount?.type ?? null,
+          overallDiscountValue: input.overallDiscount?.value ?? 0,
+          overallDiscountInPaise: calc.overallDiscountInPaise,
+          discountInPaise: calc.discountInPaise,
+          taxInPaise: calc.taxInPaise,
+          grandTotalInPaise: calc.grandTotalInPaise,
+          paidAmountInPaise: totalInitialPayment,
+          creditAdjustmentInPaise: 0,
+          dueAmountInPaise: initialDue,
+          paymentStatus: initialPaymentStatus,
+          receiptStatus: isFinalized ? RECEIPT_STATUS.FINALIZED : RECEIPT_STATUS.DRAFT,
+          dueDate: defaultDueDate,
+          customerReference: input.customerReference ?? '',
+          notes: input.notes ?? '',
+          createdBy: toObjectId(actor.id),
+          finalizedAt: isFinalized ? now : null,
+          ...(idempotencyKey ? { idempotencyKey } : {}),
+        },
+      ],
+      { session },
+    );
 
     if (paymentDocs.length > 0) {
-      writeOps.push(PaymentModel.insertMany(paymentDocs, { session }));
-      writeOps.push(PaymentAllocationModel.insertMany(allocationDocs, { session }));
+      await PaymentModel.insertMany(paymentDocs, { session });
+      await PaymentAllocationModel.insertMany(allocationDocs, { session });
     }
     if (ledgerDocs.length > 0) {
-      writeOps.push(LedgerEntryModel.insertMany(ledgerDocs, { session }));
+      await LedgerEntryModel.insertMany(ledgerDocs, { session });
     }
 
-    const [createdDocs] = await Promise.all(writeOps);
-    const createdDoc = (createdDocs as IReceipt[])[0];
     return createdDoc.toObject() as unknown as IReceipt;
   });
 
@@ -551,7 +551,7 @@ export async function createReceipt(input: any, actor: AuthUserContext, requestI
     requestId,
   });
 
-  return { receipt: toReceiptDTO(createdReceipt), idempotentReplay: false };
+  return { receipt: toFastReceiptDTO(createdReceipt), idempotentReplay: false };
 }
 
 export async function updateDraftReceipt(
@@ -840,10 +840,17 @@ export async function updateReceiptAtomically(
   actor: AuthUserContext,
   requestId: string,
 ) {
-  const { PaymentModel } = await import('../../database/models/index.js');
   const { items, calc } = await resolveAuthoritativeReceiptCalculation(input, actor);
 
-  return withTransaction(async (session) => {
+  let auditPayload: {
+    id: string;
+    receiptNumber: string | null;
+    prevCustomerName: string;
+    nextCustomerName: string;
+    prevGrandTotal: number;
+  } | null = null;
+
+  const updatedDto = await withTransaction(async (session) => {
     const id = toObjectId(receiptId, 'receipt id');
     const existing = await ReceiptModel.findById(id).session(session);
     if (!existing) throw new NotFoundError('Receipt not found.');
@@ -996,39 +1003,59 @@ export async function updateReceiptAtomically(
         // Remove previous customer if this edit left them completely orphaned
         if (prevCustomerId) {
           const oldCustObjId = toObjectId(prevCustomerId);
-          const [remR, remP, remL] = await Promise.all([
-            ReceiptModel.countDocuments({ customerId: oldCustObjId }).session(session),
-            PaymentModel.countDocuments({ customerId: oldCustObjId }).session(session),
-            LedgerEntryModel.countDocuments({ customerId: oldCustObjId }).session(session),
-          ]);
-          if (remR === 0 && remP === 0 && remL === 0) {
-            await CustomerModel.deleteOne({ _id: oldCustObjId }, { session });
+          const remR = await ReceiptModel.countDocuments({ customerId: oldCustObjId }).session(session);
+          if (remR === 0) {
+            const remP = await PaymentModel.countDocuments({ customerId: oldCustObjId }).session(session);
+            if (remP === 0) {
+              const remL = await LedgerEntryModel.countDocuments({ customerId: oldCustObjId }).session(session);
+              if (remL === 0) {
+                await CustomerModel.deleteOne({ _id: oldCustObjId }, { session });
+              }
+            }
           }
         }
       }
     }
 
-    await recordAudit({
+    auditPayload = {
+      id: String(id),
+      receiptNumber: existing.receiptNumber,
+      prevCustomerName,
+      nextCustomerName: nextCustomerSnapshot.name,
+      prevGrandTotal,
+    };
+
+    return toFastReceiptDTO(existing.toObject());
+  });
+
+  // Fire audit log asynchronously after commit so Update & Print responds immediately
+  if (auditPayload) {
+    const info = auditPayload as {
+      id: string;
+      receiptNumber: string | null;
+      prevCustomerName: string;
+      nextCustomerName: string;
+      prevGrandTotal: number;
+    };
+    void recordAudit({
       userId: actor.id,
       userSnapshot: actor.username,
       action: 'RECEIPT_EDITED',
       entityType: 'Receipt',
-      entityId: String(id),
+      entityId: info.id,
       changes: {
-        receiptNumber: existing.receiptNumber,
-        previousCustomerName: prevCustomerName,
-        newCustomerName: nextCustomerSnapshot.name,
-        previousGrandTotalInPaise: prevGrandTotal,
+        receiptNumber: info.receiptNumber,
+        previousCustomerName: info.prevCustomerName,
+        newCustomerName: info.nextCustomerName,
+        previousGrandTotalInPaise: info.prevGrandTotal,
         newGrandTotalInPaise: calc.grandTotalInPaise,
         itemsCount: items.length,
       },
       requestId,
-      session,
     });
+  }
 
-    const refreshed = await ReceiptModel.findById(id).session(session).lean();
-    return toReceiptDTO(refreshed);
-  });
+  return updatedDto;
 }
 
 /**

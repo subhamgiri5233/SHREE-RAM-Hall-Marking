@@ -258,6 +258,10 @@ const CustomerSchema = new Schema<ICustomer>(
 );
 
 CustomerSchema.index({ name: 'text', businessName: 'text', phone: 'text', customerCode: 'text' });
+CustomerSchema.index(
+  { isActive: 1, name: 1, phone: 1 },
+  { collation: { locale: 'en', strength: 2 } },
+);
 
 // ---------- Receipt ----------
 export interface IReceiptItem {

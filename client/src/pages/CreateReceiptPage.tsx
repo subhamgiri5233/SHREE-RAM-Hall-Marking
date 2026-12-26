@@ -207,7 +207,16 @@ export function CreateReceiptPage() {
   const paymentStatus = derivePaymentStatus(grandTotalPaise, Math.min(totalPaidPaise, grandTotalPaise));
 
   const previewReceiptDTO: ReceiptDTO = useMemo(() => {
-    if (savedReceipt) return savedReceipt;
+    if (savedReceipt) {
+      if (savedReceipt.shopSnapshot?.receiptLogo) return savedReceipt;
+      return {
+        ...savedReceipt,
+        shopSnapshot: {
+          ...savedReceipt.shopSnapshot,
+          receiptLogo: settings?.receiptLogo || '/branding/sr-receipt-mono.svg',
+        },
+      };
+    }
     return {
       id: editReceipt?.id ?? 'preview',
       receiptNumber: editReceipt?.receiptNumber || 'PREVIEW',
@@ -406,18 +415,9 @@ export function CreateReceiptPage() {
       const created = res.data.data as ReceiptDTO;
       setSavedReceipt(created);
       setIsDirty(false);
-      invalidateBusinessQueries(queryClient);
-
-      toast.success(
-        isEditing
-          ? `Receipt ${created.receiptNumber || 'DRAFT'} updated!`
-          : options.saveAsDraft
-            ? 'Draft receipt saved.'
-            : `Receipt ${created.receiptNumber} finalized!`,
-      );
 
       if (options.afterAction === 'print' && !options.saveAsDraft) {
-        // Trigger print on the very next paint frames (~32ms) instead of waiting 150ms.
+        // Trigger print immediately on the next paint frames before kicking off background refetches.
         requestAnimationFrame(() => requestAnimationFrame(() => handlePrint()));
       } else if (options.afterAction === 'pdf' && !options.saveAsDraft) {
         const pdfRes = await api.get(`/receipts/${created.id}/pdf?paperWidth=${paperWidth}`, {
@@ -425,6 +425,15 @@ export function CreateReceiptPage() {
         });
         triggerBlobDownload(pdfRes.data, `${created.receiptNumber || 'receipt'}.pdf`);
       }
+
+      invalidateBusinessQueries(queryClient);
+      toast.success(
+        isEditing
+          ? `Receipt ${created.receiptNumber || 'DRAFT'} updated!`
+          : options.saveAsDraft
+            ? 'Draft receipt saved.'
+            : `Receipt ${created.receiptNumber} finalized!`,
+      );
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     } finally {

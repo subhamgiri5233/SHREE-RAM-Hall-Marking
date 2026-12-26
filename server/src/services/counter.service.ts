@@ -42,6 +42,23 @@ export async function generatePaymentNumber(
   return `PAY${period}-${String(seq).padStart(4, '0')}`;
 }
 
+export async function generatePaymentNumbers(
+  count: number,
+  timeZone: string,
+  session?: ClientSession,
+  date: Date = new Date(),
+): Promise<string[]> {
+  if (count <= 0) return [];
+  const period = getReceiptPeriod(date, timeZone);
+  const doc = await CounterModel.findOneAndUpdate(
+    { counterType: 'PAYMENT', period },
+    { $inc: { sequence: count } },
+    { new: true, upsert: true, session, setDefaultsOnInsert: true },
+  );
+  const start = doc.sequence - count + 1;
+  return Array.from({ length: count }, (_, idx) => `PAY${period}-${String(start + idx).padStart(4, '0')}`);
+}
+
 export async function generateCustomerCode(session?: ClientSession): Promise<string> {
   const seq = await nextSequence('CUSTOMER', 'GLOBAL', session);
   return `CUST-${String(seq).padStart(4, '0')}`;

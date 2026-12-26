@@ -111,17 +111,16 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
     }
   }, [activeReceipt, triggerPrint]);
 
-  const openAndPrint = async (r: ReceiptDTO) => {
-    setActiveReceipt(r);
+  const openAndPrint = (r: ReceiptDTO) => {
+    pendingPrintIdRef.current = r.id;
     setPrintDuplicate(false);
+    setActiveReceipt(r);
     if (r.receiptStatus === 'FINALIZED') {
-      try {
-        await api.post(`/receipts/${r.id}/reprint`);
-      } catch {
+      // Increment reprint counter in the background so the print dialog opens immediately
+      void api.post(`/receipts/${r.id}/reprint`).catch(() => {
         // Non-blocking audit counter increment
-      }
+      });
     }
-    setTimeout(() => triggerPrint(), 120);
   };
 
   const handleDownloadPdf = async (r: ReceiptDTO) => {
