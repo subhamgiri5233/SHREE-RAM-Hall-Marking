@@ -35,6 +35,8 @@ export function DuesPage() {
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState('CASH');
   const [ref, setRef] = useState('');
+  const [payIdempotencyKey, setPayIdempotencyKey] = useState('');
+  const [recordingPayment, setRecordingPayment] = useState(false);
 
   const { data: summary } = useQuery({
     queryKey: ['dues-summary'],
@@ -46,7 +48,7 @@ export function DuesPage() {
     queryFn: async () => (await api.get('/dues/aging')).data.data as any[],
   });
 
-  const { data: duesRes } = useQuery({
+  const { data: duesRes, isLoading: loadingDues } = useQuery({
     queryKey: ['dues-list', debouncedSearch, overdueOnly],
     placeholderData: keepPreviousData,
     queryFn: async () =>
@@ -58,29 +60,45 @@ export function DuesPage() {
   });
   const rows = (duesRes?.data ?? []) as any[];
 
+  const openCollectModal = (r: any) => {
+    setPayRow(r);
+    setAmount(paiseToRupeesInput(r.dueAmountInPaise));
+    setMethod(settings?.paymentMethods?.[0] || 'CASH');
+    setRef('');
+    setPayIdempotencyKey(createIdempotencyKey());
+  };
+
   const handlePay = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!payRow) return;
+    if (!payRow || recordingPayment) return;
+    setRecordingPayment(true);
     try {
       await api.post(`/receipts/${payRow.id}/payments`, {
         amountInPaise: rupeesInputToPaise(amount),
         paymentMethod: method,
         transactionReference: ref.trim(),
-        idempotencyKey: createIdempotencyKey(),
+        idempotencyKey: payIdempotencyKey || createIdempotencyKey(),
       });
       toast.success('Due payment recorded.');
       setPayRow(null);
       setRef('');
+      setPayIdempotencyKey('');
       invalidateBusinessQueries(queryClient);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
+    } finally {
+      setRecordingPayment(false);
     }
   };
 
   const copyReminder = async (r: any) => {
     const text = `Namaste ${r.customerName}, gentle reminder from ${settings?.shopName || 'SHREE RAM HALL MARKING'}. Your receipt ${r.receiptNumber} has an outstanding balance of ${formatINR(r.dueAmountInPaise)}. Thank you for your business.`;
-    await navigator.clipboard.writeText(text);
-    toast.success('Payment reminder copied to clipboard.');
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success('Payment reminder copied to clipboard.');
+    } catch {
+      toast.error('Could not copy automatically. Please check clipboard permissions.');
+    }
   };
 
   return (
@@ -156,7 +174,9 @@ export function DuesPage() {
       </Card>
 
       <Card className="overflow-hidden">
-        {rows.length === 0 ? (
+        {loadingDues ? (
+          <div className="p-8 text-center text-sm text-slate-400">Loading outstanding dues...</div>
+        ) : rows.length === 0 ? (
           <div className="p-6">
             <EmptyState
               icon={Wallet}
@@ -212,11 +232,7 @@ export function DuesPage() {
                     <Button
                       size="sm"
                       variant="success"
-                      onClick={() => {
-                        setPayRow(r);
-                        setAmount(paiseToRupeesInput(r.dueAmountInPaise));
-                        setMethod(settings?.paymentMethods?.[0] || 'CASH');
-                      }}
+                      onClick={() => openCollectModal(r)}
                     >
                       <IndianRupee className="h-3.5 w-3.5" /> Collect
                     </Button>
@@ -269,11 +285,7 @@ export function DuesPage() {
                           <Button
                             size="sm"
                             variant="success"
-                            onClick={() => {
-                              setPayRow(r);
-                              setAmount(paiseToRupeesInput(r.dueAmountInPaise));
-                              setMethod(settings?.paymentMethods?.[0] || 'CASH');
-                            }}
+                            onClick={() => openCollectModal(r)}
                           >
                             <IndianRupee className="h-3.5 w-3.5" /> Collect
                           </Button>
@@ -291,7 +303,9 @@ export function DuesPage() {
 
       <Modal
         open={Boolean(payRow)}
-        onClose={() => setPayRow(null)}
+        onClose={() => {
+          if (!recordingPayment) setPayRow(null);
+        }}
         title={`Collect Due — ${payRow?.receiptNumber || ''}`}
         maxWidth="max-w-md"
       >
@@ -330,10 +344,10 @@ export function DuesPage() {
               <Input value={ref} onChange={(e) => setRef(e.target.value)} />
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="secondary" onClick={() => setPayRow(null)}>
+              <Button type="button" variant="secondary" disabled={recordingPayment} onClick={() => setPayRow(null)}>
                 Cancel
               </Button>
-              <Button type="submit" variant="success">
+              <Button type="submit" variant="success" isLoading={recordingPayment}>
                 Record Payment
               </Button>
             </div>

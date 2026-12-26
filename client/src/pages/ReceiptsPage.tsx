@@ -24,6 +24,7 @@ import { useAuth } from '@/app/AuthContext';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { api } from '@/lib/api';
 import {
+  buildReceiptPrintPageStyle,
   createIdempotencyKey,
   getApiErrorMessage,
   invalidateBusinessQueries,
@@ -67,6 +68,8 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const [payAmount, setPayAmount] = useState('');
   const [payMethod, setPayMethod] = useState('CASH');
   const [payRef, setPayRef] = useState('');
+  const [payIdempotencyKey, setPayIdempotencyKey] = useState('');
+  const [recordingPayment, setRecordingPayment] = useState(false);
 
   const [deleteModalReceipt, setDeleteModalReceipt] = useState<ReceiptDTO | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -94,8 +97,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const triggerPrint = useReactToPrint({
     contentRef: printRef,
     documentTitle: activeReceipt?.receiptNumber || 'Receipt',
-    pageStyle:
-      '@page { margin: 2mm; } html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; text-align: center !important; } .printable-receipt { display: block !important; margin-left: auto !important; margin-right: auto !important; text-align: left !important; float: none !important; position: relative !important; border: none !important; box-shadow: none !important; } .printable-receipt-watermark { overflow: hidden !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }',
+    pageStyle: buildReceiptPrintPageStyle(),
   });
 
   useEffect(() => {
@@ -143,22 +145,34 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
     }
   };
 
+  const openPayModal = (r: ReceiptDTO) => {
+    setPayModalReceipt(r);
+    setPayAmount(paiseToRupeesInput(r.dueAmountInPaise));
+    setPayMethod(settings?.paymentMethods?.[0] || 'CASH');
+    setPayRef('');
+    setPayIdempotencyKey(createIdempotencyKey());
+  };
+
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!payModalReceipt) return;
+    if (!payModalReceipt || recordingPayment) return;
+    setRecordingPayment(true);
     try {
       await api.post(`/receipts/${payModalReceipt.id}/payments`, {
         amountInPaise: rupeesInputToPaise(payAmount),
         paymentMethod: payMethod,
         transactionReference: payRef.trim(),
-        idempotencyKey: createIdempotencyKey(),
+        idempotencyKey: payIdempotencyKey || createIdempotencyKey(),
       });
       toast.success('Payment recorded successfully.');
       setPayModalReceipt(null);
       setPayRef('');
+      setPayIdempotencyKey('');
       invalidateBusinessQueries(queryClient);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
+    } finally {
+      setRecordingPayment(false);
     }
   };
 
@@ -340,11 +354,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                         <button
                           type="button"
                           title="Record Payment"
-                          onClick={() => {
-                            setPayModalReceipt(r);
-                            setPayAmount(paiseToRupeesInput(r.dueAmountInPaise));
-                            setPayMethod(settings?.paymentMethods?.[0] || 'CASH');
-                          }}
+                          onClick={() => openPayModal(r)}
                           className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#16A34A] text-white"
                         >
                           <IndianRupee className="h-4 w-4" />
@@ -472,11 +482,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                               <button
                                 type="button"
                                 title="Record Payment"
-                                onClick={() => {
-                                  setPayModalReceipt(r);
-                                  setPayAmount(paiseToRupeesInput(r.dueAmountInPaise));
-                                  setPayMethod(settings?.paymentMethods?.[0] || 'CASH');
-                                }}
+                                onClick={() => openPayModal(r)}
                                 className="rounded p-1.5 text-[#16A34A] hover:bg-green-50"
                               >
                                 <IndianRupee className="h-3.5 w-3.5" />
@@ -583,7 +589,9 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
       {/* Record Payment Modal */}
       <Modal
         open={Boolean(payModalReceipt)}
-        onClose={() => setPayModalReceipt(null)}
+        onClose={() => {
+          if (!recordingPayment) setPayModalReceipt(null);
+        }}
         title={`Record Payment — ${payModalReceipt?.receiptNumber || ''}`}
         maxWidth="max-w-md"
       >
@@ -622,10 +630,10 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
               <Input value={payRef} onChange={(e) => setPayRef(e.target.value)} />
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="secondary" onClick={() => setPayModalReceipt(null)}>
+              <Button type="button" variant="secondary" disabled={recordingPayment} onClick={() => setPayModalReceipt(null)}>
                 Cancel
               </Button>
-              <Button type="submit" variant="success">
+              <Button type="submit" variant="success" isLoading={recordingPayment}>
                 Save Payment
               </Button>
             </div>

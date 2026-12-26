@@ -60,6 +60,7 @@ export function ProfileSecurityPage({ securityTab = false }: { securityTab?: boo
   const [totpCode, setTotpCode] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [disablePass, setDisablePass] = useState('');
+  const [loggingOutAll, setLoggingOutAll] = useState(false);
 
   const { data: sessions = [] } = useQuery({
     queryKey: ['my-sessions'],
@@ -233,10 +234,19 @@ export function ProfileSecurityPage({ securityTab = false }: { securityTab?: boo
           <Button
             size="sm"
             variant="danger"
+            isLoading={loggingOutAll}
             onClick={async () => {
-              await api.post('/auth/logout-all');
-              toast.success('Signed out from all devices.');
-              await logout();
+              if (loggingOutAll) return;
+              setLoggingOutAll(true);
+              try {
+                await api.post('/auth/logout-all');
+                toast.success('Signed out from all devices.');
+                await logout();
+              } catch (err) {
+                toast.error(getApiErrorMessage(err));
+              } finally {
+                setLoggingOutAll(false);
+              }
             }}
           >
             <LogOut className="h-3.5 w-3.5" /> Logout All Devices

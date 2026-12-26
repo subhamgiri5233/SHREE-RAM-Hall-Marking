@@ -32,6 +32,7 @@ export function EmployeesPage() {
   const [newPassword, setNewPassword] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<UserDTO | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState({
     name: '',
@@ -48,6 +49,8 @@ export function EmployeesPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
     try {
       await api.post('/users', {
         ...form,
@@ -61,11 +64,14 @@ export function EmployeesPage() {
       queryClient.invalidateQueries({ queryKey: ['users'] });
     } catch (err) {
       toast.error(getApiErrorMessage(err));
+    } finally {
+      setSaving(false);
     }
   };
 
   const savePermissions = async () => {
-    if (!permTarget) return;
+    if (!permTarget || saving) return;
+    setSaving(true);
     try {
       await api.patch(`/users/${permTarget.id}/permissions`, { permissions: selectedPerms });
       toast.success('Permissions updated and audited.');
@@ -73,6 +79,8 @@ export function EmployeesPage() {
       queryClient.invalidateQueries({ queryKey: ['users'] });
     } catch (err) {
       toast.error(getApiErrorMessage(err));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -88,7 +96,8 @@ export function EmployeesPage() {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resetTarget) return;
+    if (!resetTarget || saving) return;
+    setSaving(true);
     try {
       await api.post(`/users/${resetTarget.id}/reset-password`, {
         newPassword,
@@ -99,6 +108,8 @@ export function EmployeesPage() {
       setNewPassword('');
     } catch (err) {
       toast.error(getApiErrorMessage(err));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -127,7 +138,85 @@ export function EmployeesPage() {
         {isLoading ? (
           <div className="p-8 text-center text-sm text-slate-400">Loading accounts...</div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Mobile Employee Cards */}
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+            {users.map((u) => (
+              <div key={u.id} className="space-y-2.5 p-3.5 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                      {u.name}
+                    </div>
+                    <div className="truncate font-mono text-[11px] text-slate-500">{u.username}</div>
+                    <div className="truncate text-[11px] text-slate-400">{u.email}</div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <Badge variant={u.role === 'OWNER' ? 'gold' : 'navy'}>{u.role}</Badge>
+                    <Badge variant={u.isActive ? 'success' : 'danger'}>
+                      {u.isActive ? 'Active' : 'Disabled'}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-slate-500">
+                    {u.lastLoginAt ? formatDisplayDateTime(u.lastLoginAt) : 'Never logged in'}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {u.role !== 'OWNER' && (
+                      <button
+                        type="button"
+                        title="Configure Permissions"
+                        onClick={() => {
+                          setPermTarget(u);
+                          setSelectedPerms(u.permissions);
+                        }}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 text-[#0F172A] dark:border-slate-700 dark:text-[#C6A75E]"
+                      >
+                        <Shield className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      title="Reset Password"
+                      onClick={() => setResetTarget(u)}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 text-slate-500 dark:border-slate-700 dark:text-slate-300"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Revoke All Sessions"
+                      onClick={() => void revokeSessions(u)}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 text-slate-500 dark:border-slate-700 dark:text-slate-300"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      title={u.isActive ? 'Disable' : 'Enable'}
+                      onClick={() => void toggleStatus(u)}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300 text-amber-500 dark:border-amber-800/60"
+                    >
+                      <Power className="h-3.5 w-3.5" />
+                    </button>
+                    {u.id !== currentUser?.id && (
+                      <button
+                        type="button"
+                        title="Delete Account"
+                        onClick={() => setDeleteTarget(u)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-500 dark:border-red-900/60"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-slate-900">
                 <tr>
@@ -214,6 +303,7 @@ export function EmployeesPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 
@@ -242,8 +332,8 @@ export function EmployeesPage() {
             <Input type="password" minLength={12} required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button type="submit">Create Account</Button>
+            <Button type="button" variant="secondary" disabled={saving} onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button type="submit" isLoading={saving}>Create Account</Button>
           </div>
         </form>
       </Modal>
@@ -280,8 +370,8 @@ export function EmployeesPage() {
             </div>
           ))}
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setPermTarget(null)}>Cancel</Button>
-            <Button onClick={() => void savePermissions()}>Save Permissions</Button>
+            <Button variant="secondary" disabled={saving} onClick={() => setPermTarget(null)}>Cancel</Button>
+            <Button isLoading={saving} onClick={() => void savePermissions()}>Save Permissions</Button>
           </div>
         </div>
       </Modal>
@@ -293,8 +383,8 @@ export function EmployeesPage() {
             <Input type="password" minLength={12} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
           </div>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setResetTarget(null)}>Cancel</Button>
-            <Button type="submit" variant="danger">Reset &amp; Revoke Sessions</Button>
+            <Button type="button" variant="secondary" disabled={saving} onClick={() => setResetTarget(null)}>Cancel</Button>
+            <Button type="submit" variant="danger" isLoading={saving}>Reset &amp; Revoke Sessions</Button>
           </div>
         </form>
       </Modal>

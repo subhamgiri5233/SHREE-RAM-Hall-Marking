@@ -74,3 +74,34 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
   a.remove();
   URL.revokeObjectURL(url);
 }
+
+// Local per-device horizontal calibration for mini thermal printers (-10mm to +10mm).
+// Never alters stored receipts, PDFs, or accounting records.
+const PRINT_OFFSET_KEY = 'srhm_print_offset_mm';
+
+export function getPrintOffsetMm(): number {
+  try {
+    if (typeof window === 'undefined') return 0;
+    const raw = Number(window.localStorage.getItem(PRINT_OFFSET_KEY));
+    if (!Number.isFinite(raw)) return 0;
+    return Math.max(-10, Math.min(10, raw));
+  } catch {
+    return 0;
+  }
+}
+
+export function setPrintOffsetMm(mm: number): void {
+  try {
+    if (typeof window === 'undefined') return;
+    const clamped = Math.max(-10, Math.min(10, Number.isFinite(mm) ? mm : 0));
+    window.localStorage.setItem(PRINT_OFFSET_KEY, String(clamped));
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function buildReceiptPrintPageStyle(): string {
+  const offsetMm = getPrintOffsetMm();
+  const offsetRule = offsetMm !== 0 ? ` transform: translateX(${offsetMm}mm) !important;` : '';
+  return `@page { margin: 2mm; } html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; text-align: center !important; } .printable-receipt { display: block !important; margin-left: auto !important; margin-right: auto !important; text-align: left !important; float: none !important; position: relative !important; border: none !important; box-shadow: none !important;${offsetRule} } .printable-receipt-watermark { overflow: hidden !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }`;
+}

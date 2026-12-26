@@ -38,6 +38,8 @@ export function PaymentsPage() {
   const [method, setMethod] = useState('');
   const [refundTarget, setRefundTarget] = useState<{ payment: PaymentDTO; mode: 'refund' | 'reverse' } | null>(null);
   const [reason, setReason] = useState('');
+  const [actionIdempotencyKey, setActionIdempotencyKey] = useState('');
+  const [processingAction, setProcessingAction] = useState(false);
 
   const qs = new URLSearchParams({
     limit: '50',
@@ -52,20 +54,30 @@ export function PaymentsPage() {
   });
   const payments = (data?.data ?? []) as Array<PaymentDTO & { refundedAmountInPaise: number }>;
 
+  const openRefundModal = (payment: PaymentDTO) => {
+    setRefundTarget({ payment, mode: 'refund' });
+    setReason('');
+    setActionIdempotencyKey(createIdempotencyKey());
+  };
+
   const handleAction = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!refundTarget) return;
+    if (!refundTarget || processingAction) return;
+    setProcessingAction(true);
     try {
       await api.post(`/payments/${refundTarget.payment.id}/${refundTarget.mode}`, {
         reason: reason.trim(),
-        idempotencyKey: createIdempotencyKey(),
+        idempotencyKey: actionIdempotencyKey || createIdempotencyKey(),
       });
       toast.success(refundTarget.mode === 'refund' ? 'Payment refunded.' : 'Payment reversed.');
       setRefundTarget(null);
       setReason('');
+      setActionIdempotencyKey('');
       invalidateBusinessQueries(queryClient);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
+    } finally {
+      setProcessingAction(false);
     }
   };
 
@@ -159,7 +171,7 @@ export function PaymentsPage() {
                       <Button
                         size="sm"
                         variant="danger"
-                        onClick={() => setRefundTarget({ payment: p, mode: 'refund' })}
+                        onClick={() => openRefundModal(p)}
                       >
                         <RotateCcw className="h-3.5 w-3.5" /> Refund
                       </Button>
@@ -228,7 +240,7 @@ export function PaymentsPage() {
                             <button
                               type="button"
                               title="Refund / Reverse"
-                              onClick={() => setRefundTarget({ payment: p, mode: 'refund' })}
+                              onClick={() => openRefundModal(p)}
                               className="rounded p-1.5 text-red-500 hover:bg-red-50"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
@@ -247,7 +259,9 @@ export function PaymentsPage() {
 
       <Modal
         open={Boolean(refundTarget)}
-        onClose={() => setRefundTarget(null)}
+        onClose={() => {
+          if (!processingAction) setRefundTarget(null);
+        }}
         title={`Refund / Reverse Payment — ${refundTarget?.payment.paymentNumber || ''}`}
         description="This creates a financial reversal entry and restores due amounts on linked receipts."
         maxWidth="max-w-md"
@@ -278,10 +292,10 @@ export function PaymentsPage() {
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setRefundTarget(null)}>
+            <Button type="button" variant="secondary" disabled={processingAction} onClick={() => setRefundTarget(null)}>
               Cancel
             </Button>
-            <Button type="submit" variant="danger">
+            <Button type="submit" variant="danger" isLoading={processingAction}>
               Confirm
             </Button>
           </div>

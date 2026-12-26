@@ -122,6 +122,9 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
   const [deletingCustomer, setDeletingCustomer] = useState(false);
   const [openingBalanceRupees, setOpeningBalanceRupees] = useState('');
   const [openingReason, setOpeningReason] = useState('');
+  const [openingIdempotencyKey, setOpeningIdempotencyKey] = useState('');
+  const [savingCustomer, setSavingCustomer] = useState(false);
+  const [postingOpening, setPostingOpening] = useState(false);
   const canDeleteHistory = isOwner || can(PERMISSIONS.RECEIPTS_VOID);
   const canPostOpeningBalance = isOwner || can(PERMISSIONS.CUSTOMERS_OPENING_BALANCE);
 
@@ -213,6 +216,7 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
     setAdvancedOpen(false);
     setOpeningBalanceRupees('');
     setOpeningReason('');
+    setOpeningIdempotencyKey(createIdempotencyKey());
   };
 
   const closeLedgerModal = () => {
@@ -222,6 +226,8 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingCustomer) return;
+    setSavingCustomer(true);
     try {
       const payload = {
         name: form.name.trim(),
@@ -244,6 +250,8 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
       invalidateBusinessQueries(queryClient);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
+    } finally {
+      setSavingCustomer(false);
     }
   };
 
@@ -281,20 +289,24 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
 
   const postOpeningBalance = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeCustomer) return;
+    if (!activeCustomer || postingOpening) return;
+    setPostingOpening(true);
     try {
       await api.post(`/customers/${activeCustomer.id}/opening-balance`, {
         customerId: activeCustomer.id,
         amountInPaise: rupeesInputToPaise(openingBalanceRupees),
         reason: openingReason.trim(),
-        idempotencyKey: createIdempotencyKey(),
+        idempotencyKey: openingIdempotencyKey || createIdempotencyKey(),
       });
       toast.success('Opening balance posted to ledger.');
       setOpeningBalanceRupees('');
       setOpeningReason('');
+      setOpeningIdempotencyKey(createIdempotencyKey());
       invalidateBusinessQueries(queryClient);
     } catch (err) {
       toast.error(getApiErrorMessage(err));
+    } finally {
+      setPostingOpening(false);
     }
   };
 
@@ -707,10 +719,10 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
+            <Button type="button" variant="secondary" disabled={savingCustomer} onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">{editing ? 'Update' : 'Create Customer'}</Button>
+            <Button type="submit" isLoading={savingCustomer}>{editing ? 'Update' : 'Create Customer'}</Button>
           </div>
         </form>
       </Modal>
@@ -975,7 +987,7 @@ export function CustomersPage({ ledgerMode = false }: { ledgerMode?: boolean }) 
                         value={openingReason}
                         onChange={(e) => setOpeningReason(e.target.value)}
                       />
-                      <Button type="submit" variant="gold" size="sm" className="h-10 sm:h-9">
+                      <Button type="submit" variant="gold" size="sm" isLoading={postingOpening} className="h-10 sm:h-9">
                         Post Opening Balance
                       </Button>
                     </div>

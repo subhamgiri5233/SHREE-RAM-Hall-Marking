@@ -8,7 +8,7 @@ import {
 } from '@shree-ram/shared';
 import { useAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
-import { getApiErrorMessage } from '@/lib/utils';
+import { getApiErrorMessage, getPrintOffsetMm, setPrintOffsetMm } from '@/lib/utils';
 import { Button, Card, Input, Label, PageHeader, Select } from '@/components/ui';
 import { ReceiptTemplate } from '@/components/receipts/ReceiptTemplate';
 
@@ -98,6 +98,8 @@ const FIELD_TOGGLES: Array<{ key: keyof ReceiptFieldConfigDTO; label: string }> 
 export function SettingsPage() {
   const { settings, refreshSettings } = useAuth();
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [printOffsetMm, setPrintOffsetMmState] = useState<string>(() => String(getPrintOffsetMm()));
 
   const [form, setForm] = useState({
     shopName: settings?.shopName ?? 'SREE RAM ASSAY AND HALLMARKING CENTRE',
@@ -173,9 +175,14 @@ export function SettingsPage() {
   };
 
   const handleLogoUpload = async (file: File, target: 'logo' | 'receipt') => {
+    if (file.size > 1024 * 1024) {
+      toast.error('Logo image must be 1 MB or smaller.');
+      return;
+    }
     const fd = new FormData();
     fd.append('logo', file);
     fd.append('target', target);
+    setUploadingLogo(true);
     try {
       const res = await api.post('/settings/logo', fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -187,6 +194,8 @@ export function SettingsPage() {
       toast.success('Logo uploaded and validated.');
     } catch (err) {
       toast.error(getApiErrorMessage(err));
+    } finally {
+      setUploadingLogo(false);
     }
   };
 
@@ -260,11 +269,12 @@ export function SettingsPage() {
                 Only upload official certification marks if your center holds valid authorization.
               </p>
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
-                <Upload className="h-3.5 w-3.5" /> Choose Receipt Logo
+                <Upload className="h-3.5 w-3.5" /> {uploadingLogo ? 'Uploading...' : 'Choose Receipt Logo'}
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   className="hidden"
+                  disabled={uploadingLogo}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) void handleLogoUpload(file, 'receipt');
@@ -320,6 +330,48 @@ export function SettingsPage() {
                 onChange={(e) => setForm({ ...form, footerMessage: e.target.value })}
               />
             </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/60">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                    Thermal Printer Horizontal Calibration (this device only)
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Fine-tune left/right shift (-10 to +10 mm) if your printer driver aligns slightly off-center. Default is 0 mm.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    min={-10}
+                    max={10}
+                    step={0.5}
+                    value={printOffsetMm}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setPrintOffsetMmState(val);
+                      const num = Number(val);
+                      if (Number.isFinite(num)) setPrintOffsetMm(num);
+                    }}
+                    className="h-8 w-20 text-right tabular-nums"
+                  />
+                  <span className="text-xs text-slate-500">mm</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setPrintOffsetMmState('0');
+                      setPrintOffsetMm(0);
+                      toast.success('Printer offset reset to 0 mm.');
+                    }}
+                  >
+                    Reset
+                  </Button>
+                </div>
+              </div>
+            </div>
+
             <div className="flex flex-wrap gap-4 pt-1 text-xs">
               <label className="flex items-center gap-2">
                 <input
