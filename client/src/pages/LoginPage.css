@@ -427,7 +427,7 @@
   color: #e8c670;
 }
 
-/* Login Popup Modal — restored previous dark navy luxury card theme */
+/* Login Popup Modal — translucent dark glass so the background shines subtly behind the inputs */
 .sr-login-backdrop {
   position: fixed;
   inset: 0;
@@ -436,9 +436,9 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgba(7, 11, 20, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(10, 8, 8, 0.38);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   animation: srLoginBackdropIn 200ms ease-out forwards;
 }
 
@@ -450,12 +450,14 @@
   overflow-x: hidden;
   overflow-y: auto;
   border-radius: 18px;
-  border: 1px solid #1e293b;
-  background: #0f172a;
+  border: 1px solid rgba(198, 167, 94, 0.32);
+  background: rgba(11, 15, 26, 0.58);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   color: #f1f5f9;
   box-shadow:
-    0 32px 80px rgba(0, 0, 0, 0.72),
-    0 0 0 1px rgba(198, 167, 94, 0.12);
+    0 32px 80px rgba(0, 0, 0, 0.68),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
   animation: srLoginModalIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
@@ -476,15 +478,15 @@
   width: 34px;
   height: 34px;
   border-radius: 999px;
-  border: 1px solid #334155;
-  background: rgba(15, 23, 42, 0.85);
-  color: #94a3b8;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 42, 0.5);
+  color: #cbd5e1;
   cursor: pointer;
   transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
 }
 
 .sr-login-modal-close:hover {
-  background: #1e293b;
+  background: rgba(30, 41, 59, 0.78);
   border-color: rgba(198, 167, 94, 0.65);
   color: #ffffff;
 }
@@ -499,18 +501,19 @@
 }
 
 .sr-login-modal input {
-  background-color: #0b1120 !important;
-  border-color: #334155 !important;
+  background-color: rgba(7, 11, 20, 0.38) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
   color: #f8fafc !important;
 }
 
 .sr-login-modal input::placeholder {
-  color: #64748b !important;
+  color: #94a3b8 !important;
 }
 
 .sr-login-modal input:focus {
   border-color: #c6a75e !important;
-  box-shadow: 0 0 0 2px rgba(198, 167, 94, 0.22) !important;
+  background-color: rgba(7, 11, 20, 0.58) !important;
+  box-shadow: 0 0 0 2px rgba(198, 167, 94, 0.24) !important;
   outline: none !important;
 }
 
@@ -519,8 +522,8 @@
 .sr-login-modal input:-webkit-autofill:hover,
 .sr-login-modal input:-webkit-autofill:focus,
 .sr-login-modal input:autofill {
-  -webkit-box-shadow: 0 0 0 1000px #0b1120 inset !important;
-  box-shadow: 0 0 0 1000px #0b1120 inset !important;
+  -webkit-box-shadow: 0 0 0 1000px #0d1322 inset !important;
+  box-shadow: 0 0 0 1000px #0d1322 inset !important;
   -webkit-text-fill-color: #f8fafc !important;
   caret-color: #f8fafc !important;
   transition: background-color 9999s ease-in-out 0s;
@@ -530,7 +533,7 @@
   background: linear-gradient(90deg, #c6a75e 0%, #dfc16e 50%, #c6a75e 100%) !important;
   border: none !important;
   color: #0f172a !important;
-  box-shadow: 0 8px 20px rgba(198, 167, 94, 0.2) !important;
+  box-shadow: 0 8px 20px rgba(198, 167, 94, 0.22) !important;
 }
 
 .sr-login-modal-submit:hover {
@@ -538,9 +541,9 @@
 }
 
 .sr-login-modal-footer {
-  border-top: 1px solid rgba(30, 41, 59, 0.9);
-  background: rgba(11, 17, 32, 0.65);
-  color: #94a3b8;
+  border-top: 1px solid rgba(198, 167, 94, 0.16);
+  background: rgba(7, 11, 20, 0.34);
+  color: #cbd5e1;
 }
 
 /* Ultrawide (e.g. 2560x1440): keep stamp & rings cleanly framed right of hero */
