@@ -37,8 +37,33 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
       <div
         ref={ref}
         data-paper={effectiveWidth}
-        className={`printable-receipt mx-auto border border-slate-200 bg-white p-4 font-sans text-black shadow-sm ${widthClass}`}
+        className={`printable-receipt relative mx-auto border border-slate-200 bg-white p-4 font-sans text-black shadow-sm ${widthClass}`}
       >
+        {/* Subtle centered SR logo watermark (thermal & A4 safe) */}
+        <div
+          aria-hidden="true"
+          className="printable-receipt-watermark pointer-events-none absolute inset-0 z-0 flex select-none items-center justify-center overflow-hidden"
+        >
+          <img
+            src={receipt.shopSnapshot?.receiptLogo || '/branding/sr-receipt-mono.svg'}
+            alt=""
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (!img.src.endsWith('/branding/sr-receipt-mono.svg')) {
+                img.src = '/branding/sr-receipt-mono.svg';
+              }
+            }}
+            className={
+              effectiveWidth === '58mm'
+                ? 'h-auto w-28 object-contain opacity-[0.09] grayscale contrast-125'
+                : isA4
+                  ? 'h-auto w-72 object-contain opacity-[0.08] grayscale contrast-125'
+                  : 'h-auto w-40 object-contain opacity-[0.09] grayscale contrast-125'
+            }
+          />
+        </div>
+
+        <div className="relative z-10">
         {/* Monochrome Centered SR Logo */}
         {cfg.showLogo !== false && (
           <div className="mb-1.5 flex justify-center">
@@ -230,6 +255,7 @@ export const ReceiptTemplate = forwardRef<HTMLDivElement, ReceiptTemplateProps>(
         <p className="mt-4 text-center italic">
           {receipt.shopSnapshot?.footerMessage || 'Thank you for your business.'}
         </p>
+        </div>
       </div>
     );
   },

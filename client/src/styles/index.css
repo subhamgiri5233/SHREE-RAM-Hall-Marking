@@ -118,9 +118,15 @@
     margin-left: auto !important;
     margin-right: auto !important;
     float: none !important;
-    position: static !important;
+    position: relative !important;
     text-align: left !important;
     page-break-inside: auto;
+  }
+
+  .printable-receipt-watermark {
+    overflow: hidden !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .printable-receipt table tr {

@@ -95,7 +95,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
     contentRef: printRef,
     documentTitle: activeReceipt?.receiptNumber || 'Receipt',
     pageStyle:
-      '@page { margin: 2mm; } html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; text-align: center !important; } .printable-receipt { display: block !important; margin-left: auto !important; margin-right: auto !important; text-align: left !important; float: none !important; position: static !important; border: none !important; box-shadow: none !important; }',
+      '@page { margin: 2mm; } html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; text-align: center !important; } .printable-receipt { display: block !important; margin-left: auto !important; margin-right: auto !important; text-align: left !important; float: none !important; position: relative !important; border: none !important; box-shadow: none !important; } .printable-receipt-watermark { overflow: hidden !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }',
   });
 
   useEffect(() => {

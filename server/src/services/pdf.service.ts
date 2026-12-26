@@ -95,9 +95,36 @@ export async function renderReceiptPdf(
   const fBold = (t?: string) => pickPdfFont(t, bengaliReady, 'bold');
   const fSerif = (t?: string) => pickPdfFont(t, bengaliReady, 'serif-bold');
 
+  // 0. Subtle centered watermark behind receipt content (keeps text crisp and readable)
+  const logoBuf = decodeLogoBuffer(receipt.shopSnapshot.receiptLogo);
+  doc.save();
+  if (logoBuf) {
+    try {
+      const wmSize = isA4 ? 260 : options.paperWidth === '58mm' ? 92 : 128;
+      doc.opacity(0.08);
+      doc.image(logoBuf, (pageWidth - wmSize) / 2, (pageHeight - wmSize) / 2, {
+        fit: [wmSize, wmSize],
+        align: 'center',
+        valign: 'center',
+      });
+    } catch {
+      // Skip invalid watermark image gracefully
+    }
+  } else {
+    const wmFontSize = isA4 ? 120 : options.paperWidth === '58mm' ? 42 : 58;
+    doc.opacity(0.06).font('Times-Bold').fontSize(wmFontSize).fillColor('#000000');
+    doc.text('SR', left, (pageHeight - wmFontSize) / 2, {
+      width: contentWidth,
+      align: 'center',
+      lineBreak: false,
+    });
+  }
+  doc.restore();
+  doc.x = left;
+  doc.y = marginTop;
+
   // 1. Centered Logo (uses validated PNG/JPEG base64 data URI from MongoDB if present)
   if (cfg.showLogo !== false) {
-    const logoBuf = decodeLogoBuffer(receipt.shopSnapshot.receiptLogo);
     if (logoBuf) {
       try {
         const logoH = isA4 ? 54 : options.paperWidth === '58mm' ? 34 : 42;
