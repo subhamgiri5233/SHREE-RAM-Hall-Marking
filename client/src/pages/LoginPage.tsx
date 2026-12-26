@@ -213,9 +213,11 @@ export function LoginPage() {
           <div className="sr-login-accent-rule" aria-hidden="true" />
 
           <p className="sr-login-subtitle">
-            We verify purity with precision,
+            We verify <span className="sr-sub-purity">purity</span> with{' '}
+            <span className="sr-sub-precision">precision</span>,
             <br />
-            so you can trust every mark.
+            so you can <span className="sr-sub-trust">trust</span>{' '}
+            <span className="sr-sub-mark">every mark</span>.
           </p>
 
           <button

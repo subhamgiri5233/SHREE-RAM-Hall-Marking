@@ -84,9 +84,18 @@ function formatIstTime(iso: string): string {
     timeZone: 'Asia/Kolkata',
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
     hour12: true,
   })} IST`;
+}
+
+function formatAgeSeconds(iso: string, nowMs: number): string {
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return '';
+  const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
+  if (diffSec < 60) return `${diffSec}s ago`;
+  const mins = Math.floor(diffSec / 60);
+  const secs = diffSec % 60;
+  return `${mins}m ${secs}s ago`;
 }
 
 function getTodayIstDateString(): string {
@@ -447,6 +456,28 @@ const KolkataRatesBar = memo(function KolkataRatesBar() {
   );
 });
 
+const SpotUpdatedAge = memo(function SpotUpdatedAge({ updatedAtIso }: { updatedAtIso: string }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    setNowMs(Date.now());
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') {
+        setNowMs(Date.now());
+      }
+    }, 1_000);
+    return () => window.clearInterval(id);
+  }, [updatedAtIso]);
+
+  const age = formatAgeSeconds(updatedAtIso, nowMs);
+  return (
+    <span className="tabular-nums">
+      Updated {formatIstTime(updatedAtIso)}
+      {age ? ` (${age})` : ''}
+    </span>
+  );
+});
+
 /**
  * Isolated memoized Global Spot Gold bar (kept strictly separate from Kolkata rates).
  */
@@ -595,7 +626,7 @@ const GlobalSpotBar = memo(function GlobalSpotBar() {
         <span className="sr-login-ticker-dot" aria-hidden="true">
           •
         </span>
-        <span>Updated {formatIstTime(spot.updatedAtIso)}</span>
+        <SpotUpdatedAge updatedAtIso={spot.updatedAtIso} />
       </div>
     </div>
   );

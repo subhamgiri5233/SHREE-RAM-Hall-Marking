@@ -523,8 +523,28 @@
   font-size: clamp(1.08rem, 1.65vw, 1.52rem);
   line-height: 1.4;
   letter-spacing: 0.005em;
-  color: rgba(248, 240, 226, 0.92);
+  color: rgba(248, 240, 226, 0.88);
   text-shadow: 0 3px 16px rgba(0, 0, 0, 0.58);
+}
+
+.sr-sub-purity {
+  color: #f9e6b2;
+  font-weight: 600;
+}
+
+.sr-sub-precision {
+  color: #e8c670;
+  font-weight: 600;
+}
+
+.sr-sub-trust {
+  color: #6ee7b7;
+  font-weight: 600;
+}
+
+.sr-sub-mark {
+  color: #d9b155;
+  font-weight: 600;
 }
 
 /* Translucent glass Staff Login CTA matching top-right button & frosted modal */
