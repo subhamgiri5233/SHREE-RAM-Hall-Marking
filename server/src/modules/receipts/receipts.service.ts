@@ -1,10 +1,11 @@
-import type { ClientSession } from 'mongoose';
+import mongoose, { type ClientSession } from 'mongoose';
 import {
   calculateDueInPaise,
   calculateReceipt,
   derivePaymentStatus,
   LEDGER_TRANSACTION_TYPES,
   PAYMENT_STATUS,
+  PAYMENT_TRANSACTION_STATUS,
   PERMISSIONS,
   RECEIPT_STATUS,
   USER_ROLES,
@@ -16,6 +17,7 @@ import {
   CustomerModel,
   LedgerEntryModel,
   PaymentAllocationModel,
+  PaymentModel,
   ReceiptModel,
   ServiceModel,
   type IReceipt,
@@ -30,6 +32,7 @@ import {
 import { hasPermission, type AuthUserContext } from '../../middleware/index.js';
 import {
   generateCustomerCode,
+  generatePaymentNumber,
   generateReceiptNumber,
 } from '../../services/counter.service.js';
 import { recordAudit } from '../../services/audit.service.js';
@@ -367,132 +370,185 @@ export async function createReceipt(input: any, actor: AuthUserContext, requestI
     let customerId = null;
     let customerSnapshot = initialCustomerSnapshot;
 
-    if (input.customerId) {
-      const cust = await CustomerModel.findById(toObjectId(input.customerId, 'customerId'))
-        .session(session)
-        .lean();
-      if (!cust) throw new NotFoundError('Selected customer not found.');
-      customerId = cust._id;
-      customerSnapshot = {
-        customerCode: cust.customerCode,
-        name: cust.name,
-        businessName: cust.businessName,
-        address: cust.address,
-        phone: cust.phone,
-        email: cust.email,
-      };
-    } else if (isFinalized && input.walkInCustomer?.name?.trim()) {
-      // Auto-find or create Customer strictly inside the finalization transaction so
-      // rolled-back receipts and unfinalized drafts never leave orphan ghost customers.
-      const matched = await resolveOrCreateCustomerInSession(input.walkInCustomer, session);
-      if (matched) {
-        customerId = matched._id;
-        customerSnapshot = {
-          customerCode: matched.customerCode,
-          name: matched.name,
-          businessName: matched.businessName,
-          address: input.walkInCustomer.address?.trim() || matched.address,
-          phone: input.walkInCustomer.phone?.trim() || matched.phone,
-          email: matched.email,
+    // 1. Resolve customer + atomic counters concurrently inside the same transaction
+    const receiptId = new mongoose.Types.ObjectId();
+    const resolveCustomerPromise = (async () => {
+      if (input.customerId) {
+        const cust = await CustomerModel.findById(toObjectId(input.customerId, 'customerId'))
+          .session(session)
+          .lean();
+        if (!cust) throw new NotFoundError('Selected customer not found.');
+        return {
+          id: cust._id,
+          snapshot: {
+            customerCode: cust.customerCode,
+            name: cust.name,
+            businessName: cust.businessName,
+            address: cust.address,
+            phone: cust.phone,
+            email: cust.email,
+          },
         };
+      }
+      if (isFinalized && input.walkInCustomer?.name?.trim()) {
+        const matched = await resolveOrCreateCustomerInSession(input.walkInCustomer, session);
+        if (matched) {
+          return {
+            id: matched._id,
+            snapshot: {
+              customerCode: matched.customerCode,
+              name: matched.name,
+              businessName: matched.businessName,
+              address: input.walkInCustomer.address?.trim() || matched.address,
+              phone: input.walkInCustomer.phone?.trim() || matched.phone,
+              email: matched.email,
+            },
+          };
+        }
+      }
+      return { id: null, snapshot: initialCustomerSnapshot };
+    })();
+
+    const [resolvedCustomer, receiptNumber, paymentNumbers] = await Promise.all([
+      resolveCustomerPromise,
+      isFinalized
+        ? generateReceiptNumber(settings.receiptPrefix, settings.timezone, session, now)
+        : Promise.resolve(null),
+      isFinalized && payments.length > 0
+        ? Promise.all(
+            payments.map((p: any) =>
+              generatePaymentNumber(
+                settings.timezone,
+                session,
+                p.receivedAt ? new Date(p.receivedAt) : now,
+              ),
+            ),
+          )
+        : Promise.resolve([] as string[]),
+    ]);
+
+    customerId = resolvedCustomer.id;
+    customerSnapshot = resolvedCustomer.snapshot;
+
+    const initialDue = calculateDueInPaise(calc.grandTotalInPaise, totalInitialPayment, 0);
+    const initialPaymentStatus = derivePaymentStatus(calc.grandTotalInPaise, totalInitialPayment, 0);
+
+    // 2. Build all financial docs upfront and write them in ONE parallel batch inside the ACID transaction
+    const paymentDocs =
+      isFinalized && payments.length > 0
+        ? payments.map((p: any, idx: number) => ({
+            _id: new mongoose.Types.ObjectId(),
+            paymentNumber: paymentNumbers[idx],
+            customerId: customerId ? toObjectId(String(customerId), 'customerId') : null,
+            amountInPaise: p.amountInPaise,
+            refundedAmountInPaise: 0,
+            paymentMethod: String(p.paymentMethod).trim().toUpperCase(),
+            transactionReference: p.transactionReference?.trim() ?? '',
+            transactionStatus: PAYMENT_TRANSACTION_STATUS.SUCCESS,
+            notes: p.notes?.trim() || `Initial payment for ${receiptNumber}`,
+            recordedBy: toObjectId(actor.id),
+            receivedAt: p.receivedAt ? new Date(p.receivedAt) : now,
+          }))
+        : [];
+
+    const allocationDocs = paymentDocs.map((p: any) => ({
+      paymentId: p._id,
+      receiptId,
+      amountInPaise: p.amountInPaise,
+    }));
+
+    const ledgerDocs: any[] = [];
+    if (isFinalized && customerId) {
+      ledgerDocs.push({
+        customerId,
+        receiptId,
+        transactionType: LEDGER_TRANSACTION_TYPES.SALE,
+        referenceNumber: receiptNumber!,
+        description: `Hallmarking sales receipt (${items.length} item${items.length === 1 ? '' : 's'})`,
+        debitInPaise: calc.grandTotalInPaise,
+        creditInPaise: 0,
+        transactionDate: now,
+        recordedBy: toObjectId(actor.id),
+      });
+      for (const p of paymentDocs) {
+        ledgerDocs.push({
+          customerId,
+          paymentId: p._id,
+          receiptId,
+          transactionType: LEDGER_TRANSACTION_TYPES.PAYMENT,
+          referenceNumber: p.paymentNumber,
+          description: `Payment received via ${p.paymentMethod}${p.transactionReference ? ` (Ref: ${p.transactionReference})` : ''}`,
+          debitInPaise: 0,
+          creditInPaise: p.amountInPaise,
+          transactionDate: p.receivedAt,
+          recordedBy: toObjectId(actor.id),
+        });
       }
     }
 
-    const receiptNumber = isFinalized
-      ? await generateReceiptNumber(settings.receiptPrefix, settings.timezone, session, now)
-      : null;
-
-    const [receipt] = await ReceiptModel.create(
-      [
-        {
-          receiptNumber,
-          customerId,
-          customerSnapshot,
-          shopSnapshot,
-          salespersonSnapshot,
-          items,
-          subtotalInPaise: calc.subtotalInPaise,
-          itemDiscountTotalInPaise: calc.itemDiscountTotalInPaise,
-          overallDiscountType: input.overallDiscount?.type ?? null,
-          overallDiscountValue: input.overallDiscount?.value ?? 0,
-          overallDiscountInPaise: calc.overallDiscountInPaise,
-          discountInPaise: calc.discountInPaise,
-          taxInPaise: calc.taxInPaise,
-          grandTotalInPaise: calc.grandTotalInPaise,
-          paidAmountInPaise: 0,
-          creditAdjustmentInPaise: 0,
-          dueAmountInPaise: calc.grandTotalInPaise,
-          paymentStatus:
-            calc.grandTotalInPaise === 0 ? PAYMENT_STATUS.PAID : PAYMENT_STATUS.UNPAID,
-          receiptStatus: isFinalized ? RECEIPT_STATUS.FINALIZED : RECEIPT_STATUS.DRAFT,
-          dueDate: defaultDueDate,
-          customerReference: input.customerReference ?? '',
-          notes: input.notes ?? '',
-          createdBy: toObjectId(actor.id),
-          finalizedAt: isFinalized ? now : null,
-          ...(idempotencyKey ? { idempotencyKey } : {}),
-        },
-      ],
-      { session },
-    );
-
-    if (isFinalized && customerId) {
-      await LedgerEntryModel.create(
+    const writeOps: Promise<unknown>[] = [
+      ReceiptModel.create(
         [
           {
+            _id: receiptId,
+            receiptNumber,
             customerId,
-            receiptId: receipt._id,
-            transactionType: LEDGER_TRANSACTION_TYPES.SALE,
-            referenceNumber: receiptNumber!,
-            description: `Hallmarking sales receipt (${items.length} item${items.length === 1 ? '' : 's'})`,
-            debitInPaise: calc.grandTotalInPaise,
-            creditInPaise: 0,
-            transactionDate: now,
-            recordedBy: toObjectId(actor.id),
+            customerSnapshot,
+            shopSnapshot,
+            salespersonSnapshot,
+            items,
+            subtotalInPaise: calc.subtotalInPaise,
+            itemDiscountTotalInPaise: calc.itemDiscountTotalInPaise,
+            overallDiscountType: input.overallDiscount?.type ?? null,
+            overallDiscountValue: input.overallDiscount?.value ?? 0,
+            overallDiscountInPaise: calc.overallDiscountInPaise,
+            discountInPaise: calc.discountInPaise,
+            taxInPaise: calc.taxInPaise,
+            grandTotalInPaise: calc.grandTotalInPaise,
+            paidAmountInPaise: totalInitialPayment,
+            creditAdjustmentInPaise: 0,
+            dueAmountInPaise: initialDue,
+            paymentStatus: initialPaymentStatus,
+            receiptStatus: isFinalized ? RECEIPT_STATUS.FINALIZED : RECEIPT_STATUS.DRAFT,
+            dueDate: defaultDueDate,
+            customerReference: input.customerReference ?? '',
+            notes: input.notes ?? '',
+            createdBy: toObjectId(actor.id),
+            finalizedAt: isFinalized ? now : null,
+            ...(idempotencyKey ? { idempotencyKey } : {}),
           },
         ],
         { session },
-      );
+      ),
+    ];
+
+    if (paymentDocs.length > 0) {
+      writeOps.push(PaymentModel.insertMany(paymentDocs, { session }));
+      writeOps.push(PaymentAllocationModel.insertMany(allocationDocs, { session }));
+    }
+    if (ledgerDocs.length > 0) {
+      writeOps.push(LedgerEntryModel.insertMany(ledgerDocs, { session }));
     }
 
-    if (isFinalized && payments.length > 0) {
-      for (const p of payments) {
-        await recordPaymentWithinSession(
-          {
-            customerId: customerId ? String(customerId) : null,
-            amountInPaise: p.amountInPaise,
-            paymentMethod: p.paymentMethod,
-            transactionReference: p.transactionReference,
-            notes: p.notes || `Initial payment for ${receiptNumber}`,
-            receivedAt: p.receivedAt ? new Date(p.receivedAt) : now,
-            allocations: [{ receiptId: String(receipt._id), amountInPaise: p.amountInPaise }],
-            recordedBy: actor.id,
-            recordedByUsername: actor.username,
-            requestId,
-          },
-          session,
-        );
-      }
-    }
+    const [createdDocs] = await Promise.all(writeOps);
+    const createdDoc = (createdDocs as IReceipt[])[0];
+    return createdDoc.toObject() as unknown as IReceipt;
+  });
 
-    await recordAudit({
-      userId: actor.id,
-      userSnapshot: actor.username,
-      action: isFinalized ? 'RECEIPT_FINALIZED' : 'RECEIPT_DRAFT_CREATED',
-      entityType: 'Receipt',
-      entityId: String(receipt._id),
-      changes: {
-        receiptNumber,
-        grandTotalInPaise: calc.grandTotalInPaise,
-        itemsCount: items.length,
-        initialPaymentInPaise: totalInitialPayment,
-      },
-      requestId,
-      session,
-    });
-
-    const refreshed = await ReceiptModel.findById(receipt._id).session(session).lean();
-    return refreshed as unknown as IReceipt;
+  // Fire audit logs asynchronously AFTER commit so they never slow down Save & Print or hold DB locks
+  void recordAudit({
+    userId: actor.id,
+    userSnapshot: actor.username,
+    action: !input.saveAsDraft ? 'RECEIPT_FINALIZED' : 'RECEIPT_DRAFT_CREATED',
+    entityType: 'Receipt',
+    entityId: String(createdReceipt._id),
+    changes: {
+      receiptNumber: createdReceipt.receiptNumber,
+      grandTotalInPaise: calc.grandTotalInPaise,
+      itemsCount: items.length,
+      initialPaymentInPaise: totalInitialPayment,
+    },
+    requestId,
   });
 
   return { receipt: toReceiptDTO(createdReceipt), idempotentReplay: false };

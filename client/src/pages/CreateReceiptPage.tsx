@@ -417,7 +417,8 @@ export function CreateReceiptPage() {
       );
 
       if (options.afterAction === 'print' && !options.saveAsDraft) {
-        setTimeout(() => handlePrint(), 150);
+        // Trigger print on the very next paint frames (~32ms) instead of waiting 150ms.
+        requestAnimationFrame(() => requestAnimationFrame(() => handlePrint()));
       } else if (options.afterAction === 'pdf' && !options.saveAsDraft) {
         const pdfRes = await api.get(`/receipts/${created.id}/pdf?paperWidth=${paperWidth}`, {
           responseType: 'blob',
