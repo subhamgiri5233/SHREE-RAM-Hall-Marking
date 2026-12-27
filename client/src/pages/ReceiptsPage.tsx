@@ -47,6 +47,10 @@ import {
   StatusBadge,
 } from '@/components/ui';
 import { ReceiptTemplate } from '@/components/receipts/ReceiptTemplate';
+import {
+  CombinedSummaryTemplate,
+  type CombinedSummaryGroup,
+} from '@/components/receipts/CombinedSummaryTemplate';
 import { EditReceiptModal } from '@/components/receipts/EditReceiptModal';
 
 type ReceiptRow = ReceiptDTO & {
@@ -208,6 +212,8 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const [page, setPage] = useState(1);
 
   const [activeReceipt, setActiveReceipt] = useState<ReceiptRow | null>(null);
+  const [summaryGroup, setSummaryGroup] = useState<CombinedSummaryGroup | null>(null);
+  const summaryPrintRef = useRef<HTMLDivElement>(null);
   const [printDuplicate, setPrintDuplicate] = useState(false);
   const [paperWidth, setPaperWidth] = useState<PaperWidth>(settings?.paperWidth ?? '80mm');
 
@@ -253,6 +259,12 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const triggerPrint = useReactToPrint({
     contentRef: printRef,
     documentTitle: activeReceipt?.receiptNumber || 'Receipt',
+    pageStyle: buildReceiptPrintPageStyle(),
+  });
+
+  const triggerSummaryPrint = useReactToPrint({
+    contentRef: summaryPrintRef,
+    documentTitle: summaryGroup ? `${summaryGroup.baseReceiptNumber}-Summary` : 'Combined-Summary',
     pageStyle: buildReceiptPrintPageStyle(),
   });
 
@@ -616,6 +628,19 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                     </div>
                   </button>
 
+                  <div className="flex justify-end px-3.5 pb-2.5">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSummaryGroup(entry);
+                      }}
+                    >
+                      <Printer className="h-3.5 w-3.5" /> Combined Statement
+                    </Button>
+                  </div>
+
                   {isExpanded && (
                     <div className="divide-y divide-slate-200/70 border-t border-slate-200/70 pl-4 pr-3 dark:divide-slate-800 dark:border-slate-800">
                       {entry.slips.map(({ receipt: r, subLabel }) => (
@@ -912,21 +937,34 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                           <StatusBadge status="FINALIZED" />
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleGroup(entry.key);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-md border border-[#C6A75E]/40 px-2 py-1 text-[11px] font-semibold text-[#8A6D29] hover:bg-[#C6A75E]/10 dark:text-[#F5D76E]"
-                          >
-                            {isExpanded ? 'Hide' : 'Slips'}
-                            {isExpanded ? (
-                              <ChevronDown className="h-3 w-3" />
-                            ) : (
-                              <ChevronRight className="h-3 w-3" />
-                            )}
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              title="Print Combined Summary Statement"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSummaryGroup(entry);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                            >
+                              <Printer className="h-3 w-3" /> Summary
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleGroup(entry.key);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md border border-[#C6A75E]/40 px-2 py-1 text-[11px] font-semibold text-[#8A6D29] hover:bg-[#C6A75E]/10 dark:text-[#F5D76E]"
+                            >
+                              {isExpanded ? 'Hide' : 'Slips'}
+                              {isExpanded ? (
+                                <ChevronDown className="h-3 w-3" />
+                              ) : (
+                                <ChevronRight className="h-3 w-3" />
+                              )}
+                            </button>
+                          </div>
                         </td>
                       </tr>
 
@@ -1063,6 +1101,63 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
           </div>
         )}
       </Card>
+
+      {/* Combined Summary Statement Print Modal */}
+      <Modal
+        open={Boolean(summaryGroup)}
+        onClose={() => setSummaryGroup(null)}
+        title={
+          summaryGroup
+            ? `Combined Summary — ${summaryGroup.baseReceiptNumber} (${summaryGroup.slips.length} slips)`
+            : 'Combined Summary'
+        }
+        description="Printable statement combining all slips in this group with total balance due."
+        maxWidth="max-w-lg"
+      >
+        {summaryGroup && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+              <span className="text-slate-600 dark:text-slate-300">Paper size:</span>
+              <Select
+                value={paperWidth}
+                onChange={(e) => setPaperWidth(e.target.value as PaperWidth)}
+                className="h-8 w-28 text-xs"
+              >
+                <option value="58mm">58mm</option>
+                <option value="80mm">80mm</option>
+                <option value="A4">A4</option>
+              </Select>
+            </div>
+            <CombinedSummaryTemplate
+              ref={summaryPrintRef}
+              group={summaryGroup}
+              paperWidth={paperWidth}
+              timeZone={settings?.timezone}
+              shop={
+                settings
+                  ? {
+                      shopName: settings.shopName,
+                      address: settings.address,
+                      phone: settings.phone,
+                      email: settings.email,
+                      optionalGSTIN: settings.optionalGSTIN,
+                      receiptLogo: settings.receiptLogo,
+                      footerMessage: settings.footerMessage,
+                    }
+                  : undefined
+              }
+            />
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" onClick={() => setSummaryGroup(null)}>
+                Close
+              </Button>
+              <Button onClick={() => triggerSummaryPrint()}>
+                <Printer className="h-4 w-4" /> Print Summary Statement
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* Receipt Preview & Print Modal */}
       <Modal
