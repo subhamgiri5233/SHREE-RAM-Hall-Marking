@@ -232,7 +232,7 @@ export function AppLayout() {
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'no-print sticky top-0 hidden h-screen shrink-0 transition-all duration-200 lg:block',
+          'no-print sticky top-0 z-40 hidden h-screen shrink-0 transition-all duration-200 lg:block',
           collapsed ? 'w-[68px]' : 'w-[244px]',
         )}
       >
