@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -89,6 +91,7 @@ export function DashboardPage() {
   const [categoryId, setCategoryId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('');
   const [granularity, setGranularity] = useState<'monthly' | 'daily'>('monthly');
+  const [progressMode, setProgressMode] = useState<'revenue' | 'receipts'>('revenue');
 
   const queryParams = new URLSearchParams({ period });
   if (period === 'CUSTOM') {
@@ -128,6 +131,66 @@ export function DashboardPage() {
     'Total sales': Number((t.salesInPaise / 100).toFixed(2)),
     'Received money': Number((t.receivedInPaise / 100).toFixed(2)),
   }));
+
+  // Use a multi-point daily trend for the Progress Graph when a single-day preset (Today/Yesterday) is selected
+  const needsFallbackProgress = period === 'TODAY' || period === 'YESTERDAY' || (salesTrend ?? []).length < 2;
+  const { data: monthProgressTrend = [] } = useQuery({
+    queryKey: ['dashboard-sales-trend', 'progress-month', categoryId, paymentMethod],
+    enabled: needsFallbackProgress,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const p = new URLSearchParams({ period: 'THIS_MONTH', granularity: 'daily' });
+      if (categoryId) p.set('categoryId', categoryId);
+      if (paymentMethod) p.set('paymentMethod', paymentMethod);
+      return ((await api.get(`/dashboard/sales-trend?${p.toString()}`)).data?.data ?? []) as Array<{
+        label: string;
+        salesInPaise: number;
+        receivedInPaise: number;
+        receiptsCount?: number;
+        count?: number;
+      }>;
+    },
+  });
+
+  const rawProgressSource = needsFallbackProgress && monthProgressTrend.length > 0
+    ? monthProgressTrend
+    : (salesTrend ?? []);
+
+  let runningSalesPaise = 0;
+  let runningReceivedPaise = 0;
+  let runningReceipts = 0;
+  const progressChartData = rawProgressSource.map((t) => {
+    runningSalesPaise += t.salesInPaise ?? 0;
+    runningReceivedPaise += t.receivedInPaise ?? 0;
+    const countVal = Number(t.count ?? t.receiptsCount ?? 0);
+    runningReceipts += countVal;
+    return {
+      label: formatMonthTick(t.label),
+      cumulativeSales: Number((runningSalesPaise / 100).toFixed(2)),
+      cumulativeReceived: Number((runningReceivedPaise / 100).toFixed(2)),
+      cumulativeReceipts: runningReceipts,
+      periodSales: Number(((t.salesInPaise ?? 0) / 100).toFixed(2)),
+      periodReceipts: countVal,
+    };
+  });
+
+  const peakPoint = rawProgressSource.reduce<{ label: string; salesInPaise: number } | null>(
+    (best, cur) =>
+      !best || (cur.salesInPaise ?? 0) > best.salesInPaise
+        ? { label: formatMonthTick(cur.label), salesInPaise: cur.salesInPaise ?? 0 }
+        : best,
+    null,
+  );
+  const avgProgressPaise =
+    rawProgressSource.length > 0 ? Math.round(runningSalesPaise / rawProgressSource.length) : 0;
+  const progressPacePct =
+    runningSalesPaise > 0
+      ? Math.min(100, Math.round((runningReceivedPaise / runningSalesPaise) * 100))
+      : 0;
+  const progressPeriodLabel =
+    needsFallbackProgress && monthProgressTrend.length > 0
+      ? 'This month · Daily'
+      : `${PERIOD_OPTIONS.find((o) => o.value === period)?.label ?? period} · ${granularity === 'monthly' ? 'Monthly' : 'Daily'}`;
 
   const donutCollected = cohortCollectedPaise;
   const donutDue = cohortOutstandingPaise;
@@ -1070,6 +1133,215 @@ export function DashboardPage() {
           </div>
         </Card>
       </div>
+
+      {/* Row 2.5: Cumulative Business Progress Graph (Desktop & Mobile) */}
+      <Card className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 dark:border-slate-800/90 dark:bg-[#0D131F] sm:p-5">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-[#C6A75E] dark:text-[#F5D76E]" />
+              <h2 className="text-sm font-semibold tracking-tight text-[#0F172A] dark:text-white sm:text-base">
+                Business Progress
+              </h2>
+              <span className="rounded-full border border-[#C6A75E]/30 bg-[#C6A75E]/10 px-2 py-0.5 text-[10px] font-medium text-[#8A6D29] dark:text-[#F5D76E]">
+                {progressPeriodLabel}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {progressMode === 'revenue'
+                ? 'Cumulative billed sales vs cumulative collections growth (INR)'
+                : 'Cumulative receipts completed over time'}
+            </p>
+          </div>
+          <div className="flex gap-0.5 rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-800 dark:bg-slate-900/80">
+            <button
+              type="button"
+              onClick={() => setProgressMode('revenue')}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition sm:px-3 sm:text-xs ${
+                progressMode === 'revenue'
+                  ? 'bg-white text-[#0F172A] shadow-sm dark:bg-[#1E293B] dark:text-[#F5D76E]'
+                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              Revenue
+            </button>
+            <button
+              type="button"
+              onClick={() => setProgressMode('receipts')}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition sm:px-3 sm:text-xs ${
+                progressMode === 'receipts'
+                  ? 'bg-white text-[#0F172A] shadow-sm dark:bg-[#1E293B] dark:text-[#F5D76E]'
+                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              Receipts
+            </button>
+          </div>
+        </div>
+
+        {/* Compact Live Summary Strip */}
+        <div className="mb-3 grid grid-cols-3 gap-2 text-xs sm:gap-3">
+          <div className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 dark:border-slate-800/80 dark:bg-slate-900/60">
+            <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+              Peak
+            </div>
+            <div className="mt-0.5 truncate text-xs font-bold text-[#0F172A] tabular-nums dark:text-white sm:text-sm">
+              {peakPoint && peakPoint.salesInPaise > 0
+                ? formatINR(peakPoint.salesInPaise, {
+                    decimals: peakPoint.salesInPaise % 100 === 0 ? 0 : 2,
+                  })
+                : '₹0'}
+            </div>
+            {peakPoint && peakPoint.salesInPaise > 0 && (
+              <div className="truncate text-[10px] text-slate-400">{peakPoint.label}</div>
+            )}
+          </div>
+          <div className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 dark:border-slate-800/80 dark:bg-slate-900/60">
+            <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+              Average
+            </div>
+            <div className="mt-0.5 truncate text-xs font-bold text-[#0F172A] tabular-nums dark:text-white sm:text-sm">
+              {formatINR(avgProgressPaise, { decimals: avgProgressPaise % 100 === 0 ? 0 : 2 })}
+            </div>
+            <div className="truncate text-[10px] text-slate-400">
+              {rawProgressSource.length} active {granularity === 'monthly' && !needsFallbackProgress ? 'mo' : 'day'}
+              {rawProgressSource.length === 1 ? '' : 's'}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 dark:border-slate-800/80 dark:bg-slate-900/60">
+            <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+              Collection Pace
+            </div>
+            <div className="mt-0.5 text-xs font-bold text-emerald-600 tabular-nums dark:text-emerald-400 sm:text-sm">
+              {progressPacePct}%
+            </div>
+            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300 transition-all duration-500"
+                style={{ width: `${progressPacePct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {progressChartData.length === 0 ? (
+          <div className="py-8">
+            <EmptyState
+              icon={TrendingUp}
+              title="No progress data yet"
+              description="Create and finalize receipts to visualize your business growth curve."
+            />
+          </div>
+        ) : (
+          <>
+            <div className="h-[220px] w-full sm:h-[250px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={progressChartData}
+                  margin={{ top: 10, right: 12, left: 0, bottom: 2 }}
+                >
+                  <defs>
+                    <linearGradient id="srProgressGold" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#F5D76E" stopOpacity={0.38} />
+                      <stop offset="95%" stopColor="#F5D76E" stopOpacity={0.02} />
+                    </linearGradient>
+                    <linearGradient id="srProgressGreen" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#34D399" stopOpacity={0.34} />
+                      <stop offset="95%" stopColor="#34D399" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    vertical={false}
+                    stroke="#334155"
+                    strokeOpacity={0.22}
+                    strokeDasharray="3 3"
+                  />
+                  <XAxis
+                    dataKey="label"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: '#94A3B8' }}
+                    dy={4}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={
+                      progressMode === 'revenue' ? formatCompactINR : (v: number) => String(Math.round(v))
+                    }
+                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    width={progressMode === 'revenue' ? 52 : 36}
+                  />
+                  <Tooltip
+                    wrapperStyle={{ zIndex: 30, outline: 'none' }}
+                    contentStyle={{
+                      backgroundColor: '#0B121E',
+                      border: '1px solid #334155',
+                      borderRadius: '10px',
+                      fontSize: '12px',
+                      color: '#F8FAFC',
+                      boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.45)',
+                    }}
+                    itemStyle={{ color: '#F8FAFC', fontWeight: 600 }}
+                    labelStyle={{ color: '#CBD5E1', marginBottom: '2px' }}
+                    formatter={(val: number, name: string) =>
+                      progressMode === 'revenue'
+                        ? [`₹${val.toLocaleString('en-IN')}`, name]
+                        : [val.toLocaleString('en-IN'), name]
+                    }
+                  />
+                  {progressMode === 'revenue' ? (
+                    <>
+                      <Area
+                        type="monotone"
+                        dataKey="cumulativeSales"
+                        name="Cumulative Sales"
+                        stroke="#F5D76E"
+                        strokeWidth={2.5}
+                        fill="url(#srProgressGold)"
+                        activeDot={{ r: 4, fill: '#F5D76E', stroke: '#0B121E', strokeWidth: 2 }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="cumulativeReceived"
+                        name="Cumulative Received"
+                        stroke="#34D399"
+                        strokeWidth={2.5}
+                        fill="url(#srProgressGreen)"
+                        activeDot={{ r: 4, fill: '#34D399', stroke: '#0B121E', strokeWidth: 2 }}
+                      />
+                    </>
+                  ) : (
+                    <Area
+                      type="monotone"
+                      dataKey="cumulativeReceipts"
+                      name="Cumulative Receipts"
+                      stroke="#F5D76E"
+                      strokeWidth={2.5}
+                      fill="url(#srProgressGold)"
+                      activeDot={{ r: 4, fill: '#F5D76E', stroke: '#0B121E', strokeWidth: 2 }}
+                    />
+                  )}
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-5 text-[11px] text-slate-600 dark:text-slate-300">
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#F5D76E]" />
+                <span>
+                  {progressMode === 'revenue' ? 'Cumulative Sales' : 'Cumulative Receipts'}
+                </span>
+              </div>
+              {progressMode === 'revenue' && (
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#34D399]" />
+                  <span>Cumulative Received</span>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </Card>
 
       {/* Row 3: 12-Column Operational Bento (Recent Receipts + Insights Stack) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

@@ -642,19 +642,24 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                   </div>
 
                   {isExpanded && (
-                    <div className="divide-y divide-slate-200/70 border-t border-slate-200/70 pl-4 pr-3 dark:divide-slate-800 dark:border-slate-800">
+                    <div className="mx-2.5 mb-3 divide-y divide-dashed divide-[#C6A75E]/25 overflow-hidden rounded-xl border border-[#C6A75E]/35 bg-slate-100/90 px-3 dark:bg-[#070C17]">
                       {entry.slips.map(({ receipt: r, subLabel }) => (
-                        <div key={r.id} className="space-y-2 py-3">
+                        <div key={r.id} className="space-y-2 py-2.5">
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="text-xs font-bold text-[#0F172A] dark:text-[#F5D76E]">
-                                {subLabel}
+                              <div className="flex items-center gap-1.5">
+                                <span className="inline-flex items-center rounded bg-[#C6A75E]/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#8A6D29] dark:text-[#F5D76E]">
+                                  Slip {subLabel.split('.').pop()}
+                                </span>
+                                <span className="text-xs font-bold text-[#0F172A] dark:text-[#F5D76E]">
+                                  {subLabel}
+                                </span>
                               </div>
                               {r.receiptNumber &&
                                 r.receiptNumber !== entry.baseReceiptNumber &&
                                 r.receiptNumber !== subLabel && (
                                   <div className="font-mono text-[10px] text-slate-400">
-                                    Slip: {r.receiptNumber}
+                                    Ref: {r.receiptNumber}
                                   </div>
                                 )}
                               <div className="text-[10px] text-slate-400">
@@ -890,8 +895,10 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                     <Fragment key={entry.key}>
                       <tr
                         onClick={() => toggleGroup(entry.key)}
-                        className={`cursor-pointer transition hover:bg-amber-50/50 dark:hover:bg-[#C6A75E]/[0.06] ${
-                          isExpanded ? 'border-l-2 border-l-[#C6A75E] bg-amber-50/35 dark:bg-[#C6A75E]/[0.04]' : ''
+                        className={`cursor-pointer transition hover:bg-amber-50/70 dark:hover:bg-[#C6A75E]/[0.12] ${
+                          isExpanded
+                            ? 'border-l-4 border-t border-l-[#C6A75E] border-t-[#C6A75E]/40 bg-amber-50/70 dark:bg-[#C6A75E]/[0.10]'
+                            : ''
                         }`}
                       >
                         <td className="whitespace-nowrap px-2.5 py-2.5 font-semibold text-[#0F172A] dark:text-slate-100">
@@ -976,110 +983,130 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                       </tr>
 
                       {isExpanded &&
-                        entry.slips.map(({ receipt: r, subLabel }) => (
-                          <tr
-                            key={r.id}
-                            className="border-l-2 border-l-[#C6A75E]/60 bg-slate-50/70 hover:bg-slate-100/70 dark:bg-slate-900/50 dark:hover:bg-slate-800/60"
-                          >
-                            <td className="whitespace-nowrap py-2 pl-5 pr-2.5">
-                              <div className="font-semibold text-[#8A6D29] dark:text-[#F5D76E]">
-                                {subLabel}
-                              </div>
-                              {r.receiptNumber &&
-                                r.receiptNumber !== entry.baseReceiptNumber &&
-                                r.receiptNumber !== subLabel && (
-                                  <div className="font-mono text-[10px] text-slate-400">
-                                    Slip: {r.receiptNumber}
+                        entry.slips.map(({ receipt: r, subLabel }, slipIdx) => {
+                          const isLastSlip = slipIdx === entry.slips.length - 1;
+                          const suffix = subLabel.split('.').pop()?.toUpperCase() || '';
+                          return (
+                            <tr
+                              key={r.id}
+                              className={`border-l-4 border-l-[#C6A75E] bg-slate-100/90 hover:bg-slate-200/70 dark:bg-[#070C17] dark:hover:bg-[#0C1426] ${
+                                isLastSlip
+                                  ? 'border-b-2 border-b-[#C6A75E]/40'
+                                  : 'border-b border-dashed border-b-[#C6A75E]/25'
+                              }`}
+                            >
+                              <td className="whitespace-nowrap py-2 pl-5 pr-2.5">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    aria-hidden="true"
+                                    className="font-mono text-xs leading-none text-[#C6A75E]/70"
+                                  >
+                                    {isLastSlip ? '└' : '├'}
+                                  </span>
+                                  <div>
+                                    <div className="text-[11px] font-semibold text-[#8A6D29] dark:text-[#F5D76E]">
+                                      {subLabel}
+                                    </div>
+                                    {r.receiptNumber &&
+                                      r.receiptNumber !== entry.baseReceiptNumber &&
+                                      r.receiptNumber !== subLabel && (
+                                        <div className="font-mono text-[10px] text-slate-400">
+                                          Ref: {r.receiptNumber}
+                                        </div>
+                                      )}
                                   </div>
-                                )}
-                            </td>
-                            <td className="px-2.5 py-2 text-slate-500 dark:text-slate-400">
-                              <span className="text-[11px]">Separate slip</span>
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-[11px] text-slate-500">
-                              {formatDisplayDateTime(r.finalizedAt || r.createdAt)}
-                            </td>
-                            <td className="max-w-[100px] truncate px-2.5 py-2 text-[11px] text-slate-600 dark:text-slate-300" title={r.salespersonSnapshot.name}>
-                              {r.salespersonSnapshot.name}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-right font-semibold tabular-nums">
-                              {formatINR(r.grandTotalInPaise)}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums text-[#16A34A]">
-                              {formatINR(r.paidAmountInPaise)}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-right font-medium tabular-nums text-[#D97706]">
-                              {formatINR(r.dueAmountInPaise)}
-                            </td>
-                            <td className="px-2.5 py-2">
-                              <StatusBadge status={r.paymentStatus} />
-                            </td>
-                            <td className="px-2.5 py-2">
-                              <StatusBadge status={r.receiptStatus} />
-                            </td>
-                            <td className="px-2 py-2">
-                              <div className="flex items-center justify-end gap-0.5">
-                                <button
-                                  type="button"
-                                  title="View Details"
-                                  onClick={() => {
-                                    setActiveReceipt(r);
-                                    setPrintDuplicate(false);
-                                  }}
-                                  className="rounded p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-slate-700"
-                                >
-                                  <Eye className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  title="Print Receipt"
-                                  onClick={() => void openAndPrint(r)}
-                                  className="rounded p-1 text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700"
-                                >
-                                  <Printer className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  title="Download PDF"
-                                  onClick={() => void handleDownloadPdf(r)}
-                                  className="rounded p-1 text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700"
-                                >
-                                  <Download className="h-3.5 w-3.5" />
-                                </button>
-                                {r.dueAmountInPaise > 0 && can(PERMISSIONS.PAYMENTS_RECORD) && (
+                                </div>
+                              </td>
+                              <td className="px-2.5 py-2">
+                                <span className="inline-flex items-center rounded border border-[#C6A75E]/30 bg-[#C6A75E]/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#8A6D29] dark:text-[#F5D76E]/90">
+                                  Slip {suffix}
+                                </span>
+                              </td>
+                              <td className="whitespace-nowrap px-2.5 py-2 text-[11px] text-slate-400">
+                                {formatDisplayDateTime(r.finalizedAt || r.createdAt)}
+                              </td>
+                              <td className="max-w-[100px] truncate px-2.5 py-2 text-[11px] text-slate-500 dark:text-slate-400" title={r.salespersonSnapshot.name}>
+                                {r.salespersonSnapshot.name}
+                              </td>
+                              <td className="whitespace-nowrap px-2.5 py-2 text-right text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                                {formatINR(r.grandTotalInPaise)}
+                              </td>
+                              <td className="whitespace-nowrap px-2.5 py-2 text-right text-[11px] tabular-nums text-[#16A34A]">
+                                {formatINR(r.paidAmountInPaise)}
+                              </td>
+                              <td className="whitespace-nowrap px-2.5 py-2 text-right text-[11px] font-medium tabular-nums text-[#D97706]">
+                                {formatINR(r.dueAmountInPaise)}
+                              </td>
+                              <td className="px-2.5 py-2">
+                                <StatusBadge status={r.paymentStatus} />
+                              </td>
+                              <td className="px-2.5 py-2">
+                                <StatusBadge status={r.receiptStatus} />
+                              </td>
+                              <td className="px-2 py-2">
+                                <div className="flex items-center justify-end gap-0.5">
                                   <button
                                     type="button"
-                                    title="Record Payment"
-                                    onClick={() => openPayModal(r)}
-                                    className="rounded p-1 text-[#16A34A] hover:bg-green-50 dark:hover:bg-green-950/40"
+                                    title="View Details"
+                                    onClick={() => {
+                                      setActiveReceipt(r);
+                                      setPrintDuplicate(false);
+                                    }}
+                                    className="rounded p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-slate-700"
                                   >
-                                    <IndianRupee className="h-3.5 w-3.5" />
+                                    <Eye className="h-3.5 w-3.5" />
                                   </button>
-                                )}
-                                {(isOwner || can(PERMISSIONS.RECEIPTS_VOID)) && (
                                   <button
                                     type="button"
-                                    title="Edit Receipt"
-                                    onClick={() => setEditModalReceipt(r)}
-                                    className="rounded p-1 text-[#9A7B32] hover:bg-amber-50 dark:text-[#F5D76E] dark:hover:bg-slate-700"
+                                    title="Print Receipt"
+                                    onClick={() => void openAndPrint(r)}
+                                    className="rounded p-1 text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700"
                                   >
-                                    <Edit3 className="h-3.5 w-3.5" />
+                                    <Printer className="h-3.5 w-3.5" />
                                   </button>
-                                )}
-                                {(isOwner || can(PERMISSIONS.RECEIPTS_VOID)) && (
                                   <button
                                     type="button"
-                                    title="Delete Receipt"
-                                    onClick={() => setDeleteModalReceipt(r)}
-                                    className="rounded p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
+                                    title="Download PDF"
+                                    onClick={() => void handleDownloadPdf(r)}
+                                    className="rounded p-1 text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700"
                                   >
-                                    <Trash2 className="h-3.5 w-3.5" />
+                                    <Download className="h-3.5 w-3.5" />
                                   </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
+                                  {r.dueAmountInPaise > 0 && can(PERMISSIONS.PAYMENTS_RECORD) && (
+                                    <button
+                                      type="button"
+                                      title="Record Payment"
+                                      onClick={() => openPayModal(r)}
+                                      className="rounded p-1 text-[#16A34A] hover:bg-green-50 dark:hover:bg-green-950/40"
+                                    >
+                                      <IndianRupee className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
+                                  {(isOwner || can(PERMISSIONS.RECEIPTS_VOID)) && (
+                                    <button
+                                      type="button"
+                                      title="Edit Receipt"
+                                      onClick={() => setEditModalReceipt(r)}
+                                      className="rounded p-1 text-[#9A7B32] hover:bg-amber-50 dark:text-[#F5D76E] dark:hover:bg-slate-700"
+                                    >
+                                      <Edit3 className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
+                                  {(isOwner || can(PERMISSIONS.RECEIPTS_VOID)) && (
+                                    <button
+                                      type="button"
+                                      title="Delete Receipt"
+                                      onClick={() => setDeleteModalReceipt(r)}
+                                      className="rounded p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
                     </Fragment>
                   );
                 })}
