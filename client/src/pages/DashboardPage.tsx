@@ -337,7 +337,7 @@ export function DashboardPage() {
                 <Skeleton className="mt-1 h-5 w-14" />
               ) : (
                 <div className="truncate text-lg font-bold leading-tight text-[#0F172A] tabular-nums dark:text-white">
-                  {formatINR(totalOutstandingPaise, { decimals: totalOutstandingPaise % 100 === 0 ? 0 : 2 })}
+                  {formatINR(cohortOutstandingPaise, { decimals: cohortOutstandingPaise % 100 === 0 ? 0 : 2 })}
                 </div>
               )}
             </div>
@@ -706,7 +706,7 @@ export function DashboardPage() {
                 <Skeleton className="mt-2 h-8 w-32" />
               ) : (
                 <div className="mt-1.5 text-[28px] font-bold leading-none tracking-tight text-amber-600 tabular-nums dark:text-amber-400">
-                  {formatINR(totalOutstandingPaise, { decimals: totalOutstandingPaise % 100 === 0 ? 0 : 2 })}
+                  {formatINR(cohortOutstandingPaise, { decimals: cohortOutstandingPaise % 100 === 0 ? 0 : 2 })}
                 </div>
               )}
             </div>
@@ -716,10 +716,10 @@ export function DashboardPage() {
           </div>
           <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] dark:border-slate-800/80">
             <span className="text-slate-500 dark:text-slate-400">
-              New today:{' '}
+              All-time dues:{' '}
               <strong className="font-semibold text-amber-600 tabular-nums dark:text-amber-400">
-                {formatINR(summary?.todayNewOutstandingInPaise ?? 0, {
-                  decimals: (summary?.todayNewOutstandingInPaise ?? 0) % 100 === 0 ? 0 : 2,
+                {formatINR(totalOutstandingPaise, {
+                  decimals: totalOutstandingPaise % 100 === 0 ? 0 : 2,
                 })}
               </strong>
             </span>

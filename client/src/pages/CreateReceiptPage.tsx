@@ -3,13 +3,17 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReactToPrint } from 'react-to-print';
 import {
+  Check,
   Download,
   Eye,
   Plus,
   Printer,
   RotateCcw,
   Save,
+  Search,
   Trash2,
+  UserCheck,
+  UserPlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -17,11 +21,13 @@ import {
   derivePaymentStatus,
   formatINR,
   PERMISSIONS,
+  type CustomerDTO,
   type PaperWidth,
   type ReceiptDTO,
   type ServiceDTO,
 } from '@shree-ram/shared';
 import { useAuth } from '@/app/AuthContext';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { api } from '@/lib/api';
 import {
   buildReceiptPrintPageStyle,
@@ -79,6 +85,14 @@ export function CreateReceiptPage() {
     can(PERMISSIONS.RECEIPTS_PRICE_OVERRIDE) ||
     Boolean(settings?.allowEmployeePriceOverrides);
 
+  const canViewCustomers = isOwner || can(PERMISSIONS.CUSTOMERS_VIEW);
+
+  const [customerMode, setCustomerMode] = useState<'new' | 'existing'>('new');
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerDTO | null>(null);
+  const [customerSearch, setCustomerSearch] = useState('');
+  const debouncedCustomerSearch = useDebouncedValue(customerSearch, 200);
+  const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false);
+
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
@@ -108,6 +122,18 @@ export function CreateReceiptPage() {
   const { data: services = [] } = useQuery({
     queryKey: ['services-active'],
     queryFn: async () => (await api.get('/services?status=active')).data.data as ServiceDTO[],
+  });
+
+  // Lazily search existing customers only when "Existing Customer" mode is active
+  const { data: existingCustomers = [], isFetching: loadingCustomers } = useQuery({
+    queryKey: ['customers-picker', debouncedCustomerSearch],
+    enabled: customerMode === 'existing' && canViewCustomers,
+    queryFn: async () =>
+      (
+        await api.get(
+          `/customers?status=active&limit=30&search=${encodeURIComponent(debouncedCustomerSearch.trim())}`,
+        )
+      ).data.data as CustomerDTO[],
   });
 
   // Hydrate edit receipt once (if opened directly via state)
@@ -315,6 +341,10 @@ export function CreateReceiptPage() {
   };
 
   const resetForm = () => {
+    setCustomerMode('new');
+    setSelectedCustomer(null);
+    setCustomerSearch('');
+    setCustomerDropdownOpen(false);
     setCustomerName('');
     setCustomerPhone('');
     setCustomerAddress('');
@@ -340,6 +370,10 @@ export function CreateReceiptPage() {
     saveAsDraft: boolean;
     afterAction?: 'print' | 'pdf';
   }) => {
+    if (customerMode === 'existing' && !selectedCustomer) {
+      toast.error('Please select an existing customer.');
+      return;
+    }
     if (!customerName.trim()) {
       toast.error('Please enter the customer name.');
       return;
@@ -366,7 +400,7 @@ export function CreateReceiptPage() {
     setSubmitting(true);
     try {
       const payload = {
-        customerId: null,
+        customerId: customerMode === 'existing' && selectedCustomer ? selectedCustomer.id : null,
         walkInCustomer: {
           name: customerName.trim(),
           phone: customerPhone.trim(),
@@ -527,46 +561,194 @@ export function CreateReceiptPage() {
         <div className="space-y-4 xl:col-span-2">
           {/* Customer Section */}
           <Card className="p-4">
-            <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">
-              1. Customer Information
-            </h2>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <Label>Customer Name *</Label>
-                <Input
-                  required
-                  value={customerName}
-                  onChange={(e) => {
-                    setCustomerName(e.target.value);
-                    setIsDirty(true);
-                  }}
-                  placeholder="Enter customer name"
-                />
-              </div>
-              <div>
-                <Label>Mobile Number</Label>
-                <Input
-                  value={customerPhone}
-                  onChange={(e) => {
-                    setCustomerPhone(e.target.value);
-                    setIsDirty(true);
-                  }}
-                  placeholder="Enter mobile number"
-                />
-              </div>
-              <div>
-                <Label>Address</Label>
-                <Input
-                  value={customerAddress}
-                  onChange={(e) => {
-                    setCustomerAddress(e.target.value);
-                    setIsDirty(true);
-                  }}
-                  placeholder="Enter address"
-                />
-              </div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                1. Customer Information
+              </h2>
+              {canViewCustomers && (
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-900">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomerMode('new');
+                      setSelectedCustomer(null);
+                      setCustomerDropdownOpen(false);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition ${
+                      customerMode === 'new'
+                        ? 'bg-white text-[#0F172A] shadow-sm dark:bg-[#C6A75E] dark:text-[#0F172A]'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    }`}
+                  >
+                    <UserPlus className="h-3.5 w-3.5" /> New Customer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomerMode('existing');
+                      setCustomerDropdownOpen(true);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition ${
+                      customerMode === 'existing'
+                        ? 'bg-white text-[#0F172A] shadow-sm dark:bg-[#C6A75E] dark:text-[#0F172A]'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    }`}
+                  >
+                    <UserCheck className="h-3.5 w-3.5" /> Existing Customer
+                  </button>
+                </div>
+              )}
             </div>
+
+            {customerMode === 'existing' ? (
+              <div className="space-y-3">
+                {selectedCustomer ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C6A75E]/40 bg-[#C6A75E]/5 p-3 dark:border-[#C6A75E]/35 dark:bg-[#C6A75E]/10">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Check className="h-4 w-4 shrink-0 text-[#16A34A]" />
+                        <span className="truncate text-sm font-bold text-[#0F172A] dark:text-white">
+                          {selectedCustomer.name}
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-500">
+                          {selectedCustomer.customerCode}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 pl-6 text-xs text-slate-600 dark:text-slate-300">
+                        {selectedCustomer.phone || 'No mobile'}
+                        {selectedCustomer.address ? ` · ${selectedCustomer.address}` : ''}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3">
+                      {(selectedCustomer.outstandingDueInPaise ?? 0) > 0 && (
+                        <div className="text-right text-[11px]">
+                          <div className="text-slate-500">Prev. Due</div>
+                          <div className="font-bold text-[#D97706] tabular-nums">
+                            {formatINR(selectedCustomer.outstandingDueInPaise ?? 0)}
+                          </div>
+                        </div>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setSelectedCustomer(null);
+                          setCustomerSearch('');
+                          setCustomerName('');
+                          setCustomerPhone('');
+                          setCustomerAddress('');
+                          setCustomerDropdownOpen(true);
+                        }}
+                      >
+                        Change
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <Label>Search &amp; Select Customer *</Label>
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <Input
+                        value={customerSearch}
+                        onFocus={() => setCustomerDropdownOpen(true)}
+                        onChange={(e) => {
+                          setCustomerSearch(e.target.value);
+                          setCustomerDropdownOpen(true);
+                        }}
+                        placeholder="Search by customer name, mobile, or code..."
+                        className="pl-9"
+                      />
+                    </div>
+                    {customerDropdownOpen && (
+                      <div className="absolute left-0 right-0 z-20 mt-1 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-[#0F172A]">
+                        {loadingCustomers ? (
+                          <div className="px-3.5 py-4 text-center text-xs text-slate-400">
+                            Searching customers...
+                          </div>
+                        ) : existingCustomers.length === 0 ? (
+                          <div className="px-3.5 py-4 text-center text-xs text-slate-400">
+                            No matching customers found. Switch to <strong>New Customer</strong> to add one.
+                          </div>
+                        ) : (
+                          existingCustomers.map((c) => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedCustomer(c);
+                                setCustomerName(c.name);
+                                setCustomerPhone(c.phone || '');
+                                setCustomerAddress(c.address || '');
+                                setCustomerDropdownOpen(false);
+                                setIsDirty(true);
+                              }}
+                              className="flex w-full items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2.5 text-left text-xs transition last:border-b-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/70"
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate font-semibold text-slate-900 dark:text-white">
+                                  {c.name}{' '}
+                                  <span className="font-mono text-[10px] font-normal text-slate-400">
+                                    {c.customerCode}
+                                  </span>
+                                </div>
+                                <div className="truncate text-[11px] text-slate-500">
+                                  {c.phone || 'No mobile'}
+                                  {c.address ? ` · ${c.address}` : ''}
+                                </div>
+                              </div>
+                              {(c.outstandingDueInPaise ?? 0) > 0 && (
+                                <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-[#D97706] tabular-nums">
+                                  Due {formatINR(c.outstandingDueInPaise ?? 0)}
+                                </span>
+                              )}
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <Label>Customer Name *</Label>
+                  <Input
+                    required
+                    value={customerName}
+                    onChange={(e) => {
+                      setCustomerName(e.target.value);
+                      setIsDirty(true);
+                    }}
+                    placeholder="Enter customer name"
+                  />
+                </div>
+                <div>
+                  <Label>Mobile Number</Label>
+                  <Input
+                    value={customerPhone}
+                    onChange={(e) => {
+                      setCustomerPhone(e.target.value);
+                      setIsDirty(true);
+                    }}
+                    placeholder="Enter mobile number"
+                  />
+                </div>
+                <div>
+                  <Label>Address</Label>
+                  <Input
+                    value={customerAddress}
+                    onChange={(e) => {
+                      setCustomerAddress(e.target.value);
+                      setIsDirty(true);
+                    }}
+                    placeholder="Enter address"
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
