@@ -115,7 +115,8 @@ export function CreateReceiptPage() {
   ]);
 
   const [payments, setPayments] = useState<PaymentLine[]>([]);
-  const [submitting, setSubmitting] = useState(false);
+  const [submittingAction, setSubmittingAction] = useState<'save' | 'print' | 'pdf' | null>(null);
+  const isSubmitting = submittingAction !== null;
   const [isDirty, setIsDirty] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey());
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -463,7 +464,7 @@ export function CreateReceiptPage() {
       return;
     }
 
-    setSubmitting(true);
+    setSubmittingAction(options.afterAction ?? 'save');
     try {
       const payload = {
         customerId: customerMode === 'existing' && selectedCustomer ? selectedCustomer.id : null,
@@ -531,7 +532,7 @@ export function CreateReceiptPage() {
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     } finally {
-      setSubmitting(false);
+      setSubmittingAction(null);
     }
   };
 
@@ -1352,8 +1353,8 @@ export function CreateReceiptPage() {
             <div className="mt-5 grid grid-cols-1 gap-2">
               <Button
                 size="lg"
-                isLoading={submitting}
-                disabled={Boolean(savedReceipt)}
+                isLoading={submittingAction === 'print'}
+                disabled={Boolean(savedReceipt) || isSubmitting}
                 onClick={() => void submitReceipt({ saveAsDraft: false, afterAction: 'print' })}
               >
                 <Printer className="h-4 w-4" /> {isEditing ? 'Update & Print Receipt' : 'Save & Print Receipt'}
@@ -1361,16 +1362,16 @@ export function CreateReceiptPage() {
               <div className="grid grid-cols-2 gap-2">
                 <Button
                   variant="gold"
-                  isLoading={submitting}
-                  disabled={Boolean(savedReceipt)}
+                  isLoading={submittingAction === 'save'}
+                  disabled={Boolean(savedReceipt) || isSubmitting}
                   onClick={() => void submitReceipt({ saveAsDraft: false })}
                 >
                   <Save className="h-4 w-4" /> {isEditing ? 'Save Changes' : 'Save Receipt'}
                 </Button>
                 <Button
                   variant="secondary"
-                  isLoading={submitting}
-                  disabled={Boolean(savedReceipt)}
+                  isLoading={submittingAction === 'pdf'}
+                  disabled={Boolean(savedReceipt) || isSubmitting}
                   onClick={() => void submitReceipt({ saveAsDraft: false, afterAction: 'pdf' })}
                 >
                   <Download className="h-4 w-4" /> {isEditing ? 'Update & PDF' : 'Save & PDF'}
@@ -1414,7 +1415,8 @@ export function CreateReceiptPage() {
               <Button
                 size="sm"
                 variant="gold"
-                isLoading={submitting}
+                isLoading={submittingAction === 'print'}
+                disabled={isSubmitting}
                 onClick={() => void submitReceipt({ saveAsDraft: false, afterAction: 'print' })}
               >
                 <Printer className="h-3.5 w-3.5" /> Save &amp; Print

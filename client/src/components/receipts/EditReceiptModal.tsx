@@ -66,7 +66,8 @@ export function EditReceiptModal({
   const [dueDate, setDueDate] = useState('');
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [payments, setPayments] = useState<PaymentLine[]>([]);
-  const [submitting, setSubmitting] = useState(false);
+  const [submittingAction, setSubmittingAction] = useState<'save' | 'print' | 'pdf' | null>(null);
+  const isSubmitting = submittingAction !== null;
 
   const { data: services = [] } = useQuery({
     queryKey: ['services-active'],
@@ -201,7 +202,7 @@ export function EditReceiptModal({
       return;
     }
 
-    setSubmitting(true);
+    setSubmittingAction(afterAction ?? 'save');
     try {
       const payload = {
         customerId: null,
@@ -256,7 +257,7 @@ export function EditReceiptModal({
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     } finally {
-      setSubmitting(false);
+      setSubmittingAction(null);
     }
   };
 
@@ -264,7 +265,7 @@ export function EditReceiptModal({
     <Modal
       open={Boolean(receipt)}
       onClose={() => {
-        if (!submitting) onClose();
+        if (!isSubmitting) onClose();
       }}
       title={`Edit Receipt ${receipt?.receiptNumber || 'DRAFT'}`}
       description="Receipt number and billing date stay preserved. Totals, customer links, and ledger update automatically."
@@ -807,14 +808,14 @@ export function EditReceiptModal({
 
           {/* Actions */}
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-            <Button type="button" variant="ghost" disabled={submitting} onClick={onClose}>
+            <Button type="button" variant="ghost" disabled={isSubmitting} onClick={onClose}>
               Cancel
             </Button>
             <Button
               type="button"
               variant="secondary"
-              disabled={isOverpaid}
-              isLoading={submitting}
+              disabled={isOverpaid || isSubmitting}
+              isLoading={submittingAction === 'pdf'}
               onClick={() => void handleSave('pdf')}
             >
               <Download className="h-4 w-4" /> Update &amp; PDF
@@ -822,16 +823,16 @@ export function EditReceiptModal({
             <Button
               type="button"
               variant="gold"
-              disabled={isOverpaid}
-              isLoading={submitting}
+              disabled={isOverpaid || isSubmitting}
+              isLoading={submittingAction === 'save'}
               onClick={() => void handleSave()}
             >
               <Save className="h-4 w-4" /> Save Changes
             </Button>
             <Button
               type="button"
-              disabled={isOverpaid}
-              isLoading={submitting}
+              disabled={isOverpaid || isSubmitting}
+              isLoading={submittingAction === 'print'}
               onClick={() => void handleSave('print')}
             >
               <Printer className="h-4 w-4" /> Update &amp; Print

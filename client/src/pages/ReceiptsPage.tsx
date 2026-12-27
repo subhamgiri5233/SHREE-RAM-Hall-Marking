@@ -746,7 +746,6 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-900">
                 <tr>
-                  <th className="w-[132px] px-2.5 py-2.5">Actions</th>
                   <th className="px-2.5 py-2.5">Receipt #</th>
                   <th className="px-2.5 py-2.5">Customer</th>
                   <th className="px-2.5 py-2.5">Date &amp; Time</th>
@@ -756,6 +755,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                   <th className="px-2.5 py-2.5 text-right">Due</th>
                   <th className="px-2.5 py-2.5">Payment</th>
                   <th className="px-2.5 py-2.5">Status</th>
+                  <th className="w-[132px] px-2.5 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -764,8 +764,50 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                     const r = entry.receipt;
                     return (
                       <tr key={entry.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td className="whitespace-nowrap px-2.5 py-2.5 font-semibold text-[#0F172A] dark:text-slate-100">
+                          {r.receiptNumber || <span className="italic text-slate-400">DRAFT</span>}
+                        </td>
+                        <td className="max-w-[140px] px-2.5 py-2.5">
+                          <div className="truncate font-medium" title={r.customerSnapshot.name}>
+                            {r.customerSnapshot.name}
+                          </div>
+                          {r.customerSnapshot.phone && (
+                            <div className="truncate text-[10px] text-slate-400">
+                              {r.customerSnapshot.phone}
+                            </div>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-2.5 text-[11px] text-slate-500">
+                          {formatDisplayDateTime(r.finalizedAt || r.createdAt)}
+                        </td>
+                        <td className="max-w-[100px] truncate px-2.5 py-2.5 text-[11px] text-slate-600 dark:text-slate-300" title={r.salespersonSnapshot.name}>
+                          {r.salespersonSnapshot.name}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-2.5 text-right font-semibold tabular-nums">
+                          {formatINR(r.grandTotalInPaise)}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-[#16A34A]">
+                          {formatINR(r.paidAmountInPaise)}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-2.5 text-right font-medium tabular-nums text-[#D97706]">
+                          <div>{formatINR(r.dueAmountInPaise)}</div>
+                          {(r.customerTotalDueInPaise ?? 0) > r.dueAmountInPaise && (
+                            <div
+                              title={`Customer total pending due across ${r.customerUnpaidReceiptsCount || 1} unpaid bill(s)`}
+                              className="mt-0.5 text-[10px] font-semibold text-amber-600/90 dark:text-amber-400"
+                            >
+                              Total Due: {formatINR(r.customerTotalDueInPaise ?? 0)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-2.5 py-2.5">
+                          <StatusBadge status={r.paymentStatus} />
+                        </td>
+                        <td className="px-2.5 py-2.5">
+                          <StatusBadge status={r.receiptStatus} />
+                        </td>
                         <td className="px-2 py-2.5">
-                          <div className="flex items-center gap-0.5">
+                          <div className="flex items-center justify-end gap-0.5">
                             <button
                               type="button"
                               title="View Details"
@@ -839,48 +881,6 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                             )}
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5 font-semibold text-[#0F172A] dark:text-slate-100">
-                          {r.receiptNumber || <span className="italic text-slate-400">DRAFT</span>}
-                        </td>
-                        <td className="max-w-[140px] px-2.5 py-2.5">
-                          <div className="truncate font-medium" title={r.customerSnapshot.name}>
-                            {r.customerSnapshot.name}
-                          </div>
-                          {r.customerSnapshot.phone && (
-                            <div className="truncate text-[10px] text-slate-400">
-                              {r.customerSnapshot.phone}
-                            </div>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5 text-[11px] text-slate-500">
-                          {formatDisplayDateTime(r.finalizedAt || r.createdAt)}
-                        </td>
-                        <td className="max-w-[100px] truncate px-2.5 py-2.5 text-[11px] text-slate-600 dark:text-slate-300" title={r.salespersonSnapshot.name}>
-                          {r.salespersonSnapshot.name}
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5 text-right font-semibold tabular-nums">
-                          {formatINR(r.grandTotalInPaise)}
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-[#16A34A]">
-                          {formatINR(r.paidAmountInPaise)}
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5 text-right font-medium tabular-nums text-[#D97706]">
-                          <div>{formatINR(r.dueAmountInPaise)}</div>
-                          {(r.customerTotalDueInPaise ?? 0) > r.dueAmountInPaise && (
-                            <div
-                              title={`Customer total pending due across ${r.customerUnpaidReceiptsCount || 1} unpaid bill(s)`}
-                              className="mt-0.5 text-[10px] font-semibold text-amber-600/90 dark:text-amber-400"
-                            >
-                              Total Due: {formatINR(r.customerTotalDueInPaise ?? 0)}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-2.5 py-2.5">
-                          <StatusBadge status={r.paymentStatus} />
-                        </td>
-                        <td className="px-2.5 py-2.5">
-                          <StatusBadge status={r.receiptStatus} />
-                        </td>
                       </tr>
                     );
                   }
@@ -894,38 +894,6 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                           isExpanded ? 'border-l-2 border-l-[#C6A75E] bg-amber-50/35 dark:bg-[#C6A75E]/[0.04]' : ''
                         }`}
                       >
-                        <td className="px-2 py-2.5">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              title="Print Combined Summary Statement"
-                              aria-label="Print Combined Summary Statement"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSummaryGroup(entry);
-                              }}
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
-                            >
-                              <Printer className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              title={isExpanded ? 'Hide Slips' : 'Show Slips'}
-                              aria-label={isExpanded ? 'Hide Slips' : 'Show Slips'}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleGroup(entry.key);
-                              }}
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#C6A75E]/40 text-[#8A6D29] transition hover:bg-[#C6A75E]/10 dark:text-[#F5D76E]"
-                            >
-                              {isExpanded ? (
-                                <ChevronDown className="h-3.5 w-3.5" />
-                              ) : (
-                                <ChevronRight className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-                          </div>
-                        </td>
                         <td className="whitespace-nowrap px-2.5 py-2.5 font-semibold text-[#0F172A] dark:text-slate-100">
                           <div className="flex items-center gap-1">
                             <span>{entry.baseReceiptNumber}</span>
@@ -973,6 +941,38 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                         <td className="px-2.5 py-2.5">
                           <StatusBadge status="FINALIZED" />
                         </td>
+                        <td className="px-2 py-2.5 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              title="Print Combined Summary Statement"
+                              aria-label="Print Combined Summary Statement"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSummaryGroup(entry);
+                              }}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title={isExpanded ? 'Hide Slips' : 'Show Slips'}
+                              aria-label={isExpanded ? 'Hide Slips' : 'Show Slips'}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleGroup(entry.key);
+                              }}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#C6A75E]/40 text-[#8A6D29] transition hover:bg-[#C6A75E]/10 dark:text-[#F5D76E]"
+                            >
+                              {isExpanded ? (
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              ) : (
+                                <ChevronRight className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </td>
                       </tr>
 
                       {isExpanded &&
@@ -981,8 +981,44 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                             key={r.id}
                             className="border-l-2 border-l-[#C6A75E]/60 bg-slate-50/70 hover:bg-slate-100/70 dark:bg-slate-900/50 dark:hover:bg-slate-800/60"
                           >
+                            <td className="whitespace-nowrap py-2 pl-5 pr-2.5">
+                              <div className="font-semibold text-[#8A6D29] dark:text-[#F5D76E]">
+                                {subLabel}
+                              </div>
+                              {r.receiptNumber &&
+                                r.receiptNumber !== entry.baseReceiptNumber &&
+                                r.receiptNumber !== subLabel && (
+                                  <div className="font-mono text-[10px] text-slate-400">
+                                    Slip: {r.receiptNumber}
+                                  </div>
+                                )}
+                            </td>
+                            <td className="px-2.5 py-2 text-slate-500 dark:text-slate-400">
+                              <span className="text-[11px]">Separate slip</span>
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-2 text-[11px] text-slate-500">
+                              {formatDisplayDateTime(r.finalizedAt || r.createdAt)}
+                            </td>
+                            <td className="max-w-[100px] truncate px-2.5 py-2 text-[11px] text-slate-600 dark:text-slate-300" title={r.salespersonSnapshot.name}>
+                              {r.salespersonSnapshot.name}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-2 text-right font-semibold tabular-nums">
+                              {formatINR(r.grandTotalInPaise)}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums text-[#16A34A]">
+                              {formatINR(r.paidAmountInPaise)}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-2 text-right font-medium tabular-nums text-[#D97706]">
+                              {formatINR(r.dueAmountInPaise)}
+                            </td>
+                            <td className="px-2.5 py-2">
+                              <StatusBadge status={r.paymentStatus} />
+                            </td>
+                            <td className="px-2.5 py-2">
+                              <StatusBadge status={r.receiptStatus} />
+                            </td>
                             <td className="px-2 py-2">
-                              <div className="flex items-center gap-0.5 pl-2">
+                              <div className="flex items-center justify-end gap-0.5">
                                 <button
                                   type="button"
                                   title="View Details"
@@ -1041,42 +1077,6 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                                   </button>
                                 )}
                               </div>
-                            </td>
-                            <td className="whitespace-nowrap py-2 pl-5 pr-2.5">
-                              <div className="font-semibold text-[#8A6D29] dark:text-[#F5D76E]">
-                                {subLabel}
-                              </div>
-                              {r.receiptNumber &&
-                                r.receiptNumber !== entry.baseReceiptNumber &&
-                                r.receiptNumber !== subLabel && (
-                                  <div className="font-mono text-[10px] text-slate-400">
-                                    Slip: {r.receiptNumber}
-                                  </div>
-                                )}
-                            </td>
-                            <td className="px-2.5 py-2 text-slate-500 dark:text-slate-400">
-                              <span className="text-[11px]">Separate slip</span>
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-[11px] text-slate-500">
-                              {formatDisplayDateTime(r.finalizedAt || r.createdAt)}
-                            </td>
-                            <td className="max-w-[100px] truncate px-2.5 py-2 text-[11px] text-slate-600 dark:text-slate-300" title={r.salespersonSnapshot.name}>
-                              {r.salespersonSnapshot.name}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-right font-semibold tabular-nums">
-                              {formatINR(r.grandTotalInPaise)}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums text-[#16A34A]">
-                              {formatINR(r.paidAmountInPaise)}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-right font-medium tabular-nums text-[#D97706]">
-                              {formatINR(r.dueAmountInPaise)}
-                            </td>
-                            <td className="px-2.5 py-2">
-                              <StatusBadge status={r.paymentStatus} />
-                            </td>
-                            <td className="px-2.5 py-2">
-                              <StatusBadge status={r.receiptStatus} />
                             </td>
                           </tr>
                         ))}
