@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReactToPrint } from 'react-to-print';
 import {
   Check,
@@ -137,12 +137,14 @@ export function CreateReceiptPage() {
 
   // Lazily search existing customers only when "Existing Customer" mode is active
   const { data: existingCustomers = [], isFetching: loadingCustomers } = useQuery({
-    queryKey: ['customers-picker', debouncedCustomerSearch],
+    queryKey: ['customers', 'picker', debouncedCustomerSearch],
     enabled: customerMode === 'existing' && canViewCustomers,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
     queryFn: async () =>
       (
         await api.get(
-          `/customers?status=active&limit=30&search=${encodeURIComponent(debouncedCustomerSearch.trim())}`,
+          `/customers?status=active&limit=30&picker=1&search=${encodeURIComponent(debouncedCustomerSearch.trim())}`,
         )
       ).data.data as CustomerDTO[],
   });
@@ -402,10 +404,15 @@ export function CreateReceiptPage() {
     const loadId = ++lastCustomerLoadRef.current;
     setLoadingPrevItems(true);
     try {
-      const res = await api.get(`/customers/${customer.id}/receipts`);
+      const history = await queryClient.fetchQuery({
+        queryKey: ['receipts', 'latest-by-customer', customer.id],
+        staleTime: 60_000,
+        queryFn: async () =>
+          ((await api.get(`/customers/${customer.id}/receipts?latestItems=1`)).data?.data ??
+            []) as ReceiptDTO[],
+      });
       if (lastCustomerLoadRef.current !== loadId) return;
 
-      const history = (res.data?.data ?? []) as ReceiptDTO[];
       const latestFinalized = history.find(
         (r) =>
           r.receiptStatus === 'FINALIZED' &&

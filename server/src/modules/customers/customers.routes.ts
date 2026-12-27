@@ -102,6 +102,51 @@ async function getCustomerBalancesMap(customerIds: string[]) {
   return map;
 }
 
+async function getCustomerDueOnlyMap(customerIds: string[]) {
+  if (customerIds.length === 0) return new Map<string, number>();
+  const objectIds = customerIds.map((id) => toObjectId(id));
+
+  const [receiptAgg, openingAgg] = await Promise.all([
+    ReceiptModel.aggregate([
+      {
+        $match: {
+          customerId: { $in: objectIds },
+          receiptStatus: RECEIPT_STATUS.FINALIZED,
+          dueAmountInPaise: { $gt: 0 },
+        },
+      },
+      {
+        $group: {
+          _id: '$customerId',
+          due: { $sum: '$dueAmountInPaise' },
+        },
+      },
+    ]),
+    LedgerEntryModel.aggregate([
+      {
+        $match: {
+          customerId: { $in: objectIds },
+          transactionType: LEDGER_TRANSACTION_TYPES.OPENING_BALANCE,
+        },
+      },
+      {
+        $group: {
+          _id: '$customerId',
+          opening: { $sum: { $subtract: ['$debitInPaise', '$creditInPaise'] } },
+        },
+      },
+    ]),
+  ]);
+
+  const map = new Map<string, number>();
+  for (const r of receiptAgg) map.set(String(r._id), r.due);
+  for (const o of openingAgg) {
+    const key = String(o._id);
+    map.set(key, (map.get(key) ?? 0) + o.opening);
+  }
+  return map;
+}
+
 const router = Router();
 router.use(authenticate);
 
@@ -110,6 +155,7 @@ router.get(
   requirePermission(PERMISSIONS.CUSTOMERS_VIEW),
   asyncHandler(async (req, res) => {
     const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>);
+    const isPicker = req.query.picker === '1';
     const filter: Record<string, unknown> = {};
     if (req.query.status === 'active') filter.isActive = true;
     if (req.query.status === 'inactive') filter.isActive = false;
@@ -122,6 +168,38 @@ router.get(
         { alternatePhone: rx },
         { customerCode: rx },
       ];
+    }
+
+    if (isPicker) {
+      const customers = await CustomerModel.find(filter)
+        .select('customerCode name businessName phone alternatePhone email address isActive createdAt updatedAt')
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .lean();
+      const dueMap = await getCustomerDueOnlyMap(customers.map((c) => String(c._id)));
+      res.json({
+        success: true,
+        data: customers.map((c) => {
+          const id = String(c._id);
+          return {
+            id,
+            customerCode: c.customerCode,
+            name: c.name,
+            businessName: c.businessName,
+            phone: c.phone,
+            alternatePhone: c.alternatePhone,
+            email: c.email,
+            address: c.address,
+            isActive: c.isActive,
+            outstandingDueInPaise: Math.max(0, dueMap.get(id) ?? 0),
+            createdAt: c.createdAt.toISOString(),
+            updatedAt: c.updatedAt.toISOString(),
+          };
+        }),
+        meta: buildPaginationMeta(1, limit, customers.length),
+        requestId: req.requestId,
+      });
+      return;
     }
 
     const [customers, total] = await Promise.all([
@@ -422,7 +500,36 @@ router.get(
   requirePermission(PERMISSIONS.CUSTOMERS_VIEW),
   asyncHandler(async (req, res) => {
     const id = toObjectId(String(req.params.id), 'customer id');
+    if (req.query.latestItems === '1') {
+      // Fast indexed lookup using customerId_1_receiptStatus_1_finalizedAt_-1 without embedded base64 logos
+      const latest = await ReceiptModel.findOne({
+        customerId: id,
+        receiptStatus: RECEIPT_STATUS.FINALIZED,
+        'items.0': { $exists: true },
+      })
+        .sort({ finalizedAt: -1 })
+        .select('receiptNumber receiptStatus items finalizedAt')
+        .lean();
+      res.json({
+        success: true,
+        data: latest
+          ? [
+              {
+                id: String(latest._id),
+                receiptNumber: latest.receiptNumber,
+                receiptStatus: latest.receiptStatus,
+                items: latest.items,
+                finalizedAt: latest.finalizedAt,
+              },
+            ]
+          : [],
+        requestId: req.requestId,
+      });
+      return;
+    }
+
     const receipts = await ReceiptModel.find({ customerId: id })
+      .select('-shopSnapshot.receiptLogo')
       .sort({ createdAt: -1 })
       .limit(200)
       .lean();
