@@ -46,6 +46,11 @@ import {
 import { ReceiptTemplate } from '@/components/receipts/ReceiptTemplate';
 import { EditReceiptModal } from '@/components/receipts/EditReceiptModal';
 
+type ReceiptRow = ReceiptDTO & {
+  customerTotalDueInPaise?: number;
+  customerUnpaidReceiptsCount?: number;
+};
+
 export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const { settings, can, isOwner } = useAuth();
   const queryClient = useQueryClient();
@@ -60,7 +65,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
   );
   const [page, setPage] = useState(1);
 
-  const [activeReceipt, setActiveReceipt] = useState<ReceiptDTO | null>(null);
+  const [activeReceipt, setActiveReceipt] = useState<ReceiptRow | null>(null);
   const [printDuplicate, setPrintDuplicate] = useState(false);
   const [paperWidth, setPaperWidth] = useState<PaperWidth>(settings?.paperWidth ?? '80mm');
 
@@ -91,7 +96,7 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
     queryFn: async () => (await api.get(`/receipts?${qs}`)).data,
   });
 
-  const receipts = (data?.data ?? []) as ReceiptDTO[];
+  const receipts = (data?.data ?? []) as ReceiptRow[];
   const meta = data?.meta;
 
   const triggerPrint = useReactToPrint({
@@ -318,6 +323,11 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                     <div className="font-semibold text-[#D97706] tabular-nums">
                       {formatINR(r.dueAmountInPaise)}
                     </div>
+                    {(r.customerTotalDueInPaise ?? 0) > r.dueAmountInPaise && (
+                      <div className="mt-0.5 text-[10px] font-medium text-amber-600/90 tabular-nums dark:text-amber-400">
+                        Total: {formatINR(r.customerTotalDueInPaise ?? 0)}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -429,7 +439,15 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                       {formatINR(r.paidAmountInPaise)}
                     </td>
                     <td className="px-4 py-3 text-right font-medium tabular-nums text-[#D97706]">
-                      {formatINR(r.dueAmountInPaise)}
+                      <div>{formatINR(r.dueAmountInPaise)}</div>
+                      {(r.customerTotalDueInPaise ?? 0) > r.dueAmountInPaise && (
+                        <div
+                          title={`Customer total pending due across ${r.customerUnpaidReceiptsCount || 1} unpaid bill(s)`}
+                          className="mt-0.5 text-[10px] font-semibold text-amber-600/90 dark:text-amber-400"
+                        >
+                          Total Due: {formatINR(r.customerTotalDueInPaise ?? 0)}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge status={r.paymentStatus} />
@@ -554,6 +572,23 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
       >
         {activeReceipt && (
           <div className="space-y-4">
+            {(activeReceipt.customerTotalDueInPaise ?? 0) > activeReceipt.dueAmountInPaise && (
+              <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200">
+                <span>
+                  Customer Total Due
+                  {(activeReceipt.customerUnpaidReceiptsCount ?? 0) > 1
+                    ? ` (${activeReceipt.customerUnpaidReceiptsCount} unpaid bills)`
+                    : ''}
+                  :{' '}
+                  <strong className="tabular-nums">
+                    {formatINR(activeReceipt.customerTotalDueInPaise ?? 0)}
+                  </strong>
+                </span>
+                <span className="text-[11px] opacity-80 tabular-nums">
+                  This bill due: {formatINR(activeReceipt.dueAmountInPaise)}
+                </span>
+              </div>
+            )}
             <ReceiptTemplate
               ref={printRef}
               receipt={{

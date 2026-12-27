@@ -2,13 +2,15 @@ import { Router } from 'express';
 import { z } from 'zod';
 import {
   createReceiptSchema,
+  LEDGER_TRANSACTION_TYPES,
   PERMISSIONS,
+  RECEIPT_STATUS,
   receiptListFilterSchema,
   receiptPaymentInputSchema,
   USER_ROLES,
   voidReceiptSchema,
 } from '@shree-ram/shared';
-import { PaymentModel, ReceiptModel } from '../../database/models/index.js';
+import { LedgerEntryModel, PaymentModel, ReceiptModel } from '../../database/models/index.js';
 import { ForbiddenError, NotFoundError } from '../../errors/AppError.js';
 import {
   asyncHandler,
@@ -94,9 +96,74 @@ router.get(
       ReceiptModel.countDocuments(filter),
     ]);
 
+    const uniqueCustomerIds = [
+      ...new Set(
+        docs
+          .map((d) => (d.customerId ? String(d.customerId) : ''))
+          .filter(Boolean),
+      ),
+    ].map((id) => toObjectId(id));
+
+    const customerDueMap = new Map<string, { totalDue: number; unpaidCount: number }>();
+    if (uniqueCustomerIds.length > 0) {
+      const [receiptDuesAgg, openingAgg] = await Promise.all([
+        ReceiptModel.aggregate([
+          {
+            $match: {
+              customerId: { $in: uniqueCustomerIds },
+              receiptStatus: RECEIPT_STATUS.FINALIZED,
+              dueAmountInPaise: { $gt: 0 },
+            },
+          },
+          {
+            $group: {
+              _id: '$customerId',
+              totalDue: { $sum: '$dueAmountInPaise' },
+              unpaidCount: { $sum: 1 },
+            },
+          },
+        ]),
+        LedgerEntryModel.aggregate([
+          {
+            $match: {
+              customerId: { $in: uniqueCustomerIds },
+              transactionType: LEDGER_TRANSACTION_TYPES.OPENING_BALANCE,
+            },
+          },
+          {
+            $group: {
+              _id: '$customerId',
+              opening: { $sum: { $subtract: ['$debitInPaise', '$creditInPaise'] } },
+            },
+          },
+        ]),
+      ]);
+
+      for (const r of receiptDuesAgg) {
+        customerDueMap.set(String(r._id), {
+          totalDue: r.totalDue ?? 0,
+          unpaidCount: r.unpaidCount ?? 0,
+        });
+      }
+      for (const o of openingAgg) {
+        const key = String(o._id);
+        const existing = customerDueMap.get(key) ?? { totalDue: 0, unpaidCount: 0 };
+        existing.totalDue += o.opening ?? 0;
+        customerDueMap.set(key, existing);
+      }
+    }
+
     res.json({
       success: true,
-      data: docs.map(receiptsService.toReceiptDTO),
+      data: docs.map((d) => {
+        const dto = receiptsService.toReceiptDTO(d);
+        const dueInfo = dto.customerId ? customerDueMap.get(dto.customerId) : undefined;
+        return {
+          ...dto,
+          customerTotalDueInPaise: Math.max(0, dueInfo?.totalDue ?? 0),
+          customerUnpaidReceiptsCount: dueInfo?.unpaidCount ?? 0,
+        };
+      }),
       meta: buildPaginationMeta(q.page, q.limit, total),
       requestId: req.requestId,
     });
