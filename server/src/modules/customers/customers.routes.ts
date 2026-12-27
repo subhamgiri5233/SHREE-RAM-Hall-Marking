@@ -508,7 +508,7 @@ router.get(
         'items.0': { $exists: true },
       })
         .sort({ finalizedAt: -1 })
-        .select('receiptNumber receiptStatus items finalizedAt')
+        .select('receiptNumber receiptStatus items grandTotalInPaise finalizedAt')
         .lean();
       res.json({
         success: true,
@@ -519,6 +519,7 @@ router.get(
                 receiptNumber: latest.receiptNumber,
                 receiptStatus: latest.receiptStatus,
                 items: latest.items,
+                grandTotalInPaise: latest.grandTotalInPaise,
                 finalizedAt: latest.finalizedAt,
               },
             ]

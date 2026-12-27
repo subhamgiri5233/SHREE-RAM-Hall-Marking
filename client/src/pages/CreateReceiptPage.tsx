@@ -6,6 +6,7 @@ import {
   Check,
   Download,
   Eye,
+  History,
   Plus,
   Printer,
   RotateCcw,
@@ -19,6 +20,7 @@ import { toast } from 'sonner';
 import {
   calculateReceipt,
   derivePaymentStatus,
+  formatDisplayDate,
   formatINR,
   PERMISSIONS,
   type CustomerDTO,
@@ -137,6 +139,32 @@ export function CreateReceiptPage() {
           `/customers?status=active&limit=30&picker=1&search=${encodeURIComponent(debouncedCustomerSearch.trim())}`,
         )
       ).data.data as CustomerDTO[],
+  });
+
+  // Fetch compact read-only summary of the selected customer's latest finalized receipt
+  const {
+    data: lastPurchaseReceipt = null,
+    isFetching: loadingLastPurchase,
+  } = useQuery({
+    queryKey: ['receipts', 'latest-by-customer', selectedCustomer?.id ?? ''],
+    enabled:
+      customerMode === 'existing' &&
+      Boolean(selectedCustomer?.id) &&
+      canViewCustomers &&
+      !isEditing,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const list = ((await api.get(`/customers/${selectedCustomer!.id}/receipts?latestItems=1`))
+        .data?.data ?? []) as ReceiptDTO[];
+      return (
+        list.find(
+          (r) =>
+            r.receiptStatus === 'FINALIZED' &&
+            Array.isArray(r.items) &&
+            r.items.length > 0,
+        ) ?? null
+      );
+    },
   });
 
   // Hydrate edit receipt once (if opened directly via state)
@@ -641,47 +669,108 @@ export function CreateReceiptPage() {
             {customerMode === 'existing' ? (
               <div className="space-y-3">
                 {selectedCustomer ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C6A75E]/40 bg-[#C6A75E]/5 p-3 dark:border-[#C6A75E]/35 dark:bg-[#C6A75E]/10">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <Check className="h-4 w-4 shrink-0 text-[#16A34A]" />
-                        <span className="truncate text-sm font-bold text-[#0F172A] dark:text-white">
-                          {selectedCustomer.name}
-                        </span>
-                        <span className="font-mono text-[10px] text-slate-500">
-                          {selectedCustomer.customerCode}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 pl-6 text-xs text-slate-600 dark:text-slate-300">
-                        {selectedCustomer.phone || 'No mobile'}
-                        {selectedCustomer.address ? ` · ${selectedCustomer.address}` : ''}
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-3">
-                      {(selectedCustomer.outstandingDueInPaise ?? 0) > 0 && (
-                        <div className="text-right text-[11px]">
-                          <div className="text-slate-500">Prev. Due</div>
-                          <div className="font-bold text-[#D97706] tabular-nums">
-                            {formatINR(selectedCustomer.outstandingDueInPaise ?? 0)}
-                          </div>
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C6A75E]/40 bg-[#C6A75E]/5 p-3 dark:border-[#C6A75E]/35 dark:bg-[#C6A75E]/10">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <Check className="h-4 w-4 shrink-0 text-[#16A34A]" />
+                          <span className="truncate text-sm font-bold text-[#0F172A] dark:text-white">
+                            {selectedCustomer.name}
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-500">
+                            {selectedCustomer.customerCode}
+                          </span>
                         </div>
-                      )}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          setSelectedCustomer(null);
-                          setCustomerSearch('');
-                          setCustomerName('');
-                          setCustomerPhone('');
-                          setCustomerAddress('');
-                          setCustomerDropdownOpen(false);
-                        }}
-                      >
-                        Change
-                      </Button>
+                        <div className="mt-0.5 pl-6 text-xs text-slate-600 dark:text-slate-300">
+                          {selectedCustomer.phone || 'No mobile'}
+                          {selectedCustomer.address ? ` · ${selectedCustomer.address}` : ''}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-3">
+                        {(selectedCustomer.outstandingDueInPaise ?? 0) > 0 && (
+                          <div className="text-right text-[11px]">
+                            <div className="text-slate-500">Prev. Due</div>
+                            <div className="font-bold text-[#D97706] tabular-nums">
+                              {formatINR(selectedCustomer.outstandingDueInPaise ?? 0)}
+                            </div>
+                          </div>
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setSelectedCustomer(null);
+                            setCustomerSearch('');
+                            setCustomerName('');
+                            setCustomerPhone('');
+                            setCustomerAddress('');
+                            setCustomerDropdownOpen(false);
+                          }}
+                        >
+                          Change
+                        </Button>
+                      </div>
                     </div>
+
+                    {/* Read-only Last Purchase Summary (never modifies new receipt items) */}
+                    {!isEditing && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2.5 text-xs dark:border-slate-700/80 dark:bg-slate-900/60">
+                        {loadingLastPurchase ? (
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                            <History className="h-3.5 w-3.5 shrink-0 animate-pulse" />
+                            Loading previous purchase summary...
+                          </div>
+                        ) : lastPurchaseReceipt ? (
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
+                                <History className="h-3.5 w-3.5 shrink-0 text-[#C6A75E] dark:text-[#F5D76E]" />
+                                <span>Last Purchase Summary</span>
+                                <span className="font-mono text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                                  {lastPurchaseReceipt.receiptNumber}
+                                </span>
+                                {lastPurchaseReceipt.finalizedAt && (
+                                  <span className="text-[10px] font-normal text-slate-400">
+                                    · {formatDisplayDate(lastPurchaseReceipt.finalizedAt, settings?.timezone)}
+                                  </span>
+                                )}
+                              </div>
+                              {typeof lastPurchaseReceipt.grandTotalInPaise === 'number' && (
+                                <span className="font-bold text-[#0F172A] tabular-nums dark:text-[#F5D76E]">
+                                  {formatINR(lastPurchaseReceipt.grandTotalInPaise)}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {lastPurchaseReceipt.items.map((item, idx) => (
+                                <span
+                                  key={`${item.serviceId}-${idx}`}
+                                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                >
+                                  <span className="font-medium">{item.serviceNameSnapshot}</span>
+                                  <span className="text-slate-400">×</span>
+                                  <span className="font-semibold tabular-nums">{item.quantity}</span>
+                                  {item.weightGrams ? (
+                                    <span className="text-[10px] text-slate-400">
+                                      ({item.weightGrams}g)
+                                    </span>
+                                  ) : null}
+                                </span>
+                              ))}
+                            </div>
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                              Reference only — enter new purchase items below to create a new receipt.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            <History className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                            <span>No previous purchase history yet.</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div ref={customerPickerRef} className="relative">
