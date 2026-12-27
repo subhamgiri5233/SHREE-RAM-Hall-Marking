@@ -157,7 +157,7 @@ function groupReceiptsForHistory(
       return (a.receiptNumber || '').localeCompare(b.receiptNumber || '');
     });
 
-    const baseReceiptNumber = sorted[0].receiptNumber || 'BILL';
+    const baseReceiptNumber = (sorted[0].receiptNumber || 'BILL').replace(/\.[a-z]+$/i, '');
     const slips = sorted.map((receipt, idx) => ({
       receipt,
       subLabel: `${baseReceiptNumber}.${indexToAlphaSuffix(idx)}`,
@@ -650,11 +650,13 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                               <div className="text-xs font-bold text-[#0F172A] dark:text-[#F5D76E]">
                                 {subLabel}
                               </div>
-                              {r.receiptNumber && r.receiptNumber !== entry.baseReceiptNumber && (
-                                <div className="font-mono text-[10px] text-slate-400">
-                                  Slip: {r.receiptNumber}
-                                </div>
-                              )}
+                              {r.receiptNumber &&
+                                r.receiptNumber !== entry.baseReceiptNumber &&
+                                r.receiptNumber !== subLabel && (
+                                  <div className="font-mono text-[10px] text-slate-400">
+                                    Slip: {r.receiptNumber}
+                                  </div>
+                                )}
                               <div className="text-[10px] text-slate-400">
                                 {formatDisplayDateTime(r.finalizedAt || r.createdAt)} · {r.salespersonSnapshot.name}
                               </div>
@@ -941,27 +943,29 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                             <button
                               type="button"
                               title="Print Combined Summary Statement"
+                              aria-label="Print Combined Summary Statement"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSummaryGroup(entry);
                               }}
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                             >
-                              <Printer className="h-3 w-3" /> Summary
+                              <Printer className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
+                              title={isExpanded ? 'Hide Slips' : 'Show Slips'}
+                              aria-label={isExpanded ? 'Hide Slips' : 'Show Slips'}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 toggleGroup(entry.key);
                               }}
-                              className="inline-flex items-center gap-1 rounded-md border border-[#C6A75E]/40 px-2 py-1 text-[11px] font-semibold text-[#8A6D29] hover:bg-[#C6A75E]/10 dark:text-[#F5D76E]"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#C6A75E]/40 text-[#8A6D29] transition hover:bg-[#C6A75E]/10 dark:text-[#F5D76E]"
                             >
-                              {isExpanded ? 'Hide' : 'Slips'}
                               {isExpanded ? (
-                                <ChevronDown className="h-3 w-3" />
+                                <ChevronDown className="h-3.5 w-3.5" />
                               ) : (
-                                <ChevronRight className="h-3 w-3" />
+                                <ChevronRight className="h-3.5 w-3.5" />
                               )}
                             </button>
                           </div>
@@ -978,11 +982,13 @@ export function ReceiptsPage({ draftsOnly = false }: { draftsOnly?: boolean }) {
                               <div className="font-semibold text-[#8A6D29] dark:text-[#F5D76E]">
                                 {subLabel}
                               </div>
-                              {r.receiptNumber && r.receiptNumber !== entry.baseReceiptNumber && (
-                                <div className="font-mono text-[10px] text-slate-400">
-                                  Slip: {r.receiptNumber}
-                                </div>
-                              )}
+                              {r.receiptNumber &&
+                                r.receiptNumber !== entry.baseReceiptNumber &&
+                                r.receiptNumber !== subLabel && (
+                                  <div className="font-mono text-[10px] text-slate-400">
+                                    Slip: {r.receiptNumber}
+                                  </div>
+                                )}
                             </td>
                             <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400">
                               <span className="text-[11px]">Separate slip</span>

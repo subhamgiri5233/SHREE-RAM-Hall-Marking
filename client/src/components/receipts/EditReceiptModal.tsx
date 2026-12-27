@@ -153,6 +153,8 @@ export function EditReceiptModal({
   const remainingBeforeNewPaymentsPaise = Math.max(0, grandTotalPaise - alreadyPaidPaise);
   const newPaymentTotalPaise = payments.reduce((sum, p) => sum + rupeesInputToPaise(p.amountRupees), 0);
   const totalPaidPaise = alreadyPaidPaise + newPaymentTotalPaise;
+  const overpaymentPaise = Math.max(0, totalPaidPaise - grandTotalPaise);
+  const isOverpaid = overpaymentPaise > 0;
   const currentDuePaise = Math.max(0, grandTotalPaise - totalPaidPaise);
   const paymentStatus = derivePaymentStatus(
     grandTotalPaise,
@@ -772,9 +774,26 @@ export function EditReceiptModal({
                 <span>Updated Receipt Due</span>
                 <span>{formatINR(currentDuePaise)}</span>
               </div>
+              {isOverpaid && (
+                <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-2 text-[11px] font-medium text-red-700 dark:text-red-300">
+                  Payment exceeds grand total by{' '}
+                  <strong className="tabular-nums">{formatINR(overpaymentPaise)}</strong>. Max
+                  additional payment allowed:{' '}
+                  <strong className="tabular-nums">
+                    {formatINR(remainingBeforeNewPaymentsPaise)}
+                  </strong>
+                  .
+                </div>
+              )}
               <div className="flex items-center justify-between pt-1">
                 <span className="text-slate-500">Payment Status</span>
-                <StatusBadge status={paymentStatus} />
+                {isOverpaid ? (
+                  <span className="whitespace-nowrap rounded-full bg-red-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-red-700 dark:text-red-300">
+                    OVERPAID
+                  </span>
+                ) : (
+                  <StatusBadge status={paymentStatus} />
+                )}
               </div>
             </div>
 
@@ -794,6 +813,7 @@ export function EditReceiptModal({
             <Button
               type="button"
               variant="secondary"
+              disabled={isOverpaid}
               isLoading={submitting}
               onClick={() => void handleSave('pdf')}
             >
@@ -802,6 +822,7 @@ export function EditReceiptModal({
             <Button
               type="button"
               variant="gold"
+              disabled={isOverpaid}
               isLoading={submitting}
               onClick={() => void handleSave()}
             >
@@ -809,6 +830,7 @@ export function EditReceiptModal({
             </Button>
             <Button
               type="button"
+              disabled={isOverpaid}
               isLoading={submitting}
               onClick={() => void handleSave('print')}
             >

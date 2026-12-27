@@ -8,6 +8,7 @@ import {
   PAYMENT_TRANSACTION_STATUS,
   PERMISSIONS,
   RECEIPT_STATUS,
+  resolvePeriodRange,
   USER_ROLES,
   type DiscountInput,
   type ReceiptDTO,
@@ -34,6 +35,7 @@ import {
   generateCustomerCode,
   generatePaymentNumbers,
   generateReceiptNumber,
+  generateSubBillReceiptNumber,
 } from '../../services/counter.service.js';
 import { recordAudit } from '../../services/audit.service.js';
 import { getOrCreateShopSettings } from '../settings/settings.routes.js';
@@ -320,6 +322,45 @@ async function resolveOrCreateCustomerInSession(
   return matched;
 }
 
+async function allocateReceiptNumberForCustomer(
+  customerId: mongoose.Types.ObjectId | null,
+  prefix: string,
+  timeZone: string,
+  fyStartMonth: number,
+  session: ClientSession,
+  now: Date,
+): Promise<string> {
+  const cleanPrefix = (prefix || 'REC').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'REC';
+
+  if (customerId) {
+    const todayRange = resolvePeriodRange('TODAY', { timeZone, fyStartMonth });
+    if (todayRange.startDate && todayRange.endDate) {
+      const existingBase = await ReceiptModel.findOne({
+        customerId,
+        receiptStatus: RECEIPT_STATUS.FINALIZED,
+        finalizedAt: { $gte: todayRange.startDate, $lte: todayRange.endDate },
+        receiptNumber: new RegExp(`^${cleanPrefix}\\d{4}-\\d+(\\.[a-z]+)?$`),
+      })
+        .sort({ finalizedAt: 1, createdAt: 1 })
+        .select('receiptNumber')
+        .session(session)
+        .lean();
+
+      if (existingBase?.receiptNumber) {
+        const baseNumber = existingBase.receiptNumber.replace(/\.[a-z]+$/, '');
+        // Guard against any pre-existing sub-bill number collision
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+          const candidate = await generateSubBillReceiptNumber(baseNumber, session);
+          const taken = await ReceiptModel.exists({ receiptNumber: candidate }).session(session);
+          if (!taken) return candidate;
+        }
+      }
+    }
+  }
+
+  return generateReceiptNumber(cleanPrefix, timeZone, session, now);
+}
+
 export async function createReceipt(input: any, actor: AuthUserContext, requestId: string) {
   const idempotencyKey = input.idempotencyKey;
   // Run idempotency check and authoritative service/price calculation concurrently
@@ -420,7 +461,14 @@ export async function createReceipt(input: any, actor: AuthUserContext, requestI
     }
 
     const receiptNumber = isFinalized
-      ? await generateReceiptNumber(settings.receiptPrefix, settings.timezone, session, now)
+      ? await allocateReceiptNumberForCustomer(
+          customerId,
+          settings.receiptPrefix,
+          settings.timezone,
+          settings.financialYearStartMonth,
+          session,
+          now,
+        )
       : null;
 
     // Single atomic counter bump for all split payments instead of N round-trips
@@ -668,9 +716,11 @@ export async function finalizeDraftReceipt(
       }
     }
 
-    const receiptNumber = await generateReceiptNumber(
+    const receiptNumber = await allocateReceiptNumberForCustomer(
+      receipt.customerId ?? null,
       settings.receiptPrefix,
       settings.timezone,
+      settings.financialYearStartMonth,
       session,
       now,
     );
