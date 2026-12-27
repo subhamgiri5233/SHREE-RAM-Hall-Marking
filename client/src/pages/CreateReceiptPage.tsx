@@ -55,9 +55,16 @@ interface DraftLine {
   categoryId: string;
   serviceId: string;
   quantity: string;
+  previousQuantity?: string;
   weightGrams: string;
   overridePriceRupees: string;
   priceOverrideReason: string;
+}
+
+interface LoadedFromReceiptInfo {
+  receiptNumber: string;
+  count: number;
+  skippedCount: number;
 }
 
 interface PaymentLine {
@@ -92,6 +99,10 @@ export function CreateReceiptPage() {
   const [customerSearch, setCustomerSearch] = useState('');
   const debouncedCustomerSearch = useDebouncedValue(customerSearch, 200);
   const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false);
+  const customerPickerRef = useRef<HTMLDivElement>(null);
+  const lastCustomerLoadRef = useRef(0);
+  const [loadingPrevItems, setLoadingPrevItems] = useState(false);
+  const [loadedFromReceipt, setLoadedFromReceipt] = useState<LoadedFromReceiptInfo | null>(null);
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -159,6 +170,32 @@ export function CreateReceiptPage() {
     );
     setIsDirty(false);
   }, [editReceipt]);
+
+  // Close customer suggestion dropdown on outside click or Escape
+  useEffect(() => {
+    if (!customerDropdownOpen) return;
+    const handleOutside = (event: MouseEvent | TouchEvent) => {
+      if (
+        customerPickerRef.current &&
+        !customerPickerRef.current.contains(event.target as Node)
+      ) {
+        setCustomerDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setCustomerDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [customerDropdownOpen]);
 
   // Warn before unloading tab with unsaved billing items
   useEffect(() => {
@@ -340,28 +377,110 @@ export function CreateReceiptPage() {
     setIsDirty(true);
   };
 
+  const makeEmptyLine = (categoryId = ''): DraftLine => ({
+    uid: crypto.randomUUID(),
+    categoryId,
+    serviceId: '',
+    quantity: '1',
+    weightGrams: '',
+    overridePriceRupees: '',
+    priceOverrideReason: '',
+  });
+
+  const handleSelectExistingCustomer = async (customer: CustomerDTO) => {
+    setSelectedCustomer(customer);
+    setCustomerName(customer.name);
+    setCustomerPhone(customer.phone || '');
+    setCustomerAddress(customer.address || '');
+    setCustomerDropdownOpen(false);
+    setLoadedFromReceipt(null);
+    setIsDirty(true);
+
+    // Do not overwrite line items when editing an existing receipt
+    if (isEditing) return;
+
+    const loadId = ++lastCustomerLoadRef.current;
+    setLoadingPrevItems(true);
+    try {
+      const res = await api.get(`/customers/${customer.id}/receipts`);
+      if (lastCustomerLoadRef.current !== loadId) return;
+
+      const history = (res.data?.data ?? []) as ReceiptDTO[];
+      const latestFinalized = history.find(
+        (r) =>
+          r.receiptStatus === 'FINALIZED' &&
+          Array.isArray(r.items) &&
+          r.items.length > 0,
+      );
+
+      if (!latestFinalized) {
+        setLines([makeEmptyLine()]);
+        return;
+      }
+
+      const activeServices =
+        services.length > 0
+          ? services
+          : (queryClient.getQueryData<ServiceDTO[]>(['services-active']) ?? []);
+      const lookup = new Map(activeServices.map((s) => [s.id, s]));
+
+      const prefilled: DraftLine[] = [];
+      let skippedCount = 0;
+      for (const item of latestFinalized.items) {
+        const svcId = String(item.serviceId);
+        const svc = lookup.get(svcId);
+        if (!svc) {
+          skippedCount += 1;
+          continue;
+        }
+        prefilled.push({
+          uid: crypto.randomUUID(),
+          categoryId: svc.categoryId,
+          serviceId: svc.id,
+          quantity: item.quantity || '1',
+          previousQuantity: item.quantity || '1',
+          weightGrams: item.weightGrams || '',
+          // Always apply current authoritative service price, never stale historical price
+          overridePriceRupees: '',
+          priceOverrideReason: '',
+        });
+      }
+
+      if (prefilled.length > 0) {
+        setLines(prefilled);
+        setLoadedFromReceipt({
+          receiptNumber: latestFinalized.receiptNumber || 'Previous Receipt',
+          count: prefilled.length,
+          skippedCount,
+        });
+      } else {
+        setLines([makeEmptyLine()]);
+      }
+    } catch {
+      if (lastCustomerLoadRef.current !== loadId) return;
+      toast.error('Could not load previous purchase items for this customer.');
+    } finally {
+      if (lastCustomerLoadRef.current === loadId) {
+        setLoadingPrevItems(false);
+      }
+    }
+  };
+
   const resetForm = () => {
+    lastCustomerLoadRef.current += 1;
     setCustomerMode('new');
     setSelectedCustomer(null);
     setCustomerSearch('');
     setCustomerDropdownOpen(false);
+    setLoadingPrevItems(false);
+    setLoadedFromReceipt(null);
     setCustomerName('');
     setCustomerPhone('');
     setCustomerAddress('');
     setDueDate('');
     setPayments([]);
     setSavedReceipt(null);
-    setLines([
-      {
-        uid: crypto.randomUUID(),
-        categoryId: '',
-        serviceId: '',
-        quantity: '1',
-        weightGrams: '',
-        overridePriceRupees: '',
-        priceOverrideReason: '',
-      },
-    ]);
+    setLines([makeEmptyLine()]);
     setIdempotencyKey(createIdempotencyKey());
     setIsDirty(false);
   };
@@ -570,9 +689,12 @@ export function CreateReceiptPage() {
                   <button
                     type="button"
                     onClick={() => {
+                      lastCustomerLoadRef.current += 1;
                       setCustomerMode('new');
                       setSelectedCustomer(null);
                       setCustomerDropdownOpen(false);
+                      setLoadingPrevItems(false);
+                      setLoadedFromReceipt(null);
                     }}
                     className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition ${
                       customerMode === 'new'
@@ -586,7 +708,7 @@ export function CreateReceiptPage() {
                     type="button"
                     onClick={() => {
                       setCustomerMode('existing');
-                      setCustomerDropdownOpen(true);
+                      setCustomerDropdownOpen(false);
                     }}
                     className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition ${
                       customerMode === 'existing'
@@ -633,12 +755,18 @@ export function CreateReceiptPage() {
                         size="sm"
                         variant="secondary"
                         onClick={() => {
+                          lastCustomerLoadRef.current += 1;
                           setSelectedCustomer(null);
                           setCustomerSearch('');
                           setCustomerName('');
                           setCustomerPhone('');
                           setCustomerAddress('');
-                          setCustomerDropdownOpen(true);
+                          setCustomerDropdownOpen(false);
+                          setLoadingPrevItems(false);
+                          setLoadedFromReceipt(null);
+                          if (!isEditing) {
+                            setLines([makeEmptyLine()]);
+                          }
                         }}
                       >
                         Change
@@ -646,18 +774,19 @@ export function CreateReceiptPage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="relative">
+                  <div ref={customerPickerRef} className="relative">
                     <Label>Search &amp; Select Customer *</Label>
                     <div className="relative">
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <Input
                         value={customerSearch}
+                        onClick={() => setCustomerDropdownOpen(true)}
                         onFocus={() => setCustomerDropdownOpen(true)}
                         onChange={(e) => {
                           setCustomerSearch(e.target.value);
                           setCustomerDropdownOpen(true);
                         }}
-                        placeholder="Search by customer name, mobile, or code..."
+                        placeholder="Click to search by customer name, mobile, or code..."
                         className="pl-9"
                       />
                     </div>
@@ -676,14 +805,7 @@ export function CreateReceiptPage() {
                             <button
                               key={c.id}
                               type="button"
-                              onClick={() => {
-                                setSelectedCustomer(c);
-                                setCustomerName(c.name);
-                                setCustomerPhone(c.phone || '');
-                                setCustomerAddress(c.address || '');
-                                setCustomerDropdownOpen(false);
-                                setIsDirty(true);
-                              }}
+                              onClick={() => void handleSelectExistingCustomer(c)}
                               className="flex w-full items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2.5 text-left text-xs transition last:border-b-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/70"
                             >
                               <div className="min-w-0">
@@ -773,6 +895,36 @@ export function CreateReceiptPage() {
               </Button>
             </div>
 
+            {loadingPrevItems && (
+              <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
+                Loading previous purchase items...
+              </div>
+            )}
+
+            {!loadingPrevItems && loadedFromReceipt && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#C6A75E]/35 bg-[#C6A75E]/5 px-3 py-2 text-[11px] text-slate-700 dark:border-[#C6A75E]/30 dark:bg-[#C6A75E]/10 dark:text-slate-200">
+                <span>
+                  Loaded <strong>{loadedFromReceipt.count}</strong> previous item
+                  {loadedFromReceipt.count === 1 ? '' : 's'} from{' '}
+                  <strong className="font-mono">{loadedFromReceipt.receiptNumber}</strong> (current
+                  prices applied). Changing quantity updates line totals &amp; billing automatically.
+                  {loadedFromReceipt.skippedCount > 0 && (
+                    <> · {loadedFromReceipt.skippedCount} inactive item(s) skipped.</>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLines([makeEmptyLine()]);
+                    setLoadedFromReceipt(null);
+                  }}
+                  className="shrink-0 font-semibold text-[#8A6D29] hover:underline dark:text-[#D4AF37]"
+                >
+                  Clear items
+                </button>
+              </div>
+            )}
+
             {/* Mobile Card Layout for Fast Thumb Billing */}
             <div className="space-y-3 md:hidden">
               {lines.map((line, idx) => {
@@ -820,6 +972,7 @@ export function CreateReceiptPage() {
                                     ...l,
                                     serviceId: e.target.value,
                                     categoryId: nextSvc?.categoryId ?? l.categoryId,
+                                    previousQuantity: undefined,
                                     overridePriceRupees: '',
                                     priceOverrideReason: '',
                                   }
@@ -880,6 +1033,35 @@ export function CreateReceiptPage() {
                           }}
                           className="text-right tabular-nums"
                         />
+                        {line.previousQuantity !== undefined && (
+                          <div className="mt-0.5 text-right text-[10px] tabular-nums">
+                            {(() => {
+                              const prevQty = Number(line.previousQuantity);
+                              const currQty = Number(line.quantity);
+                              const diff =
+                                Number.isFinite(prevQty) && Number.isFinite(currQty)
+                                  ? Math.round((currQty - prevQty) * 1000) / 1000
+                                  : 0;
+                              if (diff > 0) {
+                                return (
+                                  <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                                    Prev {line.previousQuantity} (+{diff})
+                                  </span>
+                                );
+                              }
+                              if (diff < 0) {
+                                return (
+                                  <span className="font-medium text-amber-600 dark:text-amber-400">
+                                    Prev {line.previousQuantity} ({diff})
+                                  </span>
+                                );
+                              }
+                              return (
+                                <span className="text-slate-400">Prev {line.previousQuantity}</span>
+                              );
+                            })()}
+                          </div>
+                        )}
                       </div>
                       <div>
                         <Label>Weight (g)</Label>
@@ -958,6 +1140,7 @@ export function CreateReceiptPage() {
                                         ...l,
                                         serviceId: e.target.value,
                                         categoryId: nextSvc?.categoryId ?? l.categoryId,
+                                        previousQuantity: undefined,
                                         overridePriceRupees: '',
                                         priceOverrideReason: '',
                                       }
@@ -1030,6 +1213,35 @@ export function CreateReceiptPage() {
                             }}
                             className="tabular-nums text-right"
                           />
+                          {line.previousQuantity !== undefined && (
+                            <div className="mt-0.5 text-right text-[10px] tabular-nums">
+                              {(() => {
+                                const prevQty = Number(line.previousQuantity);
+                                const currQty = Number(line.quantity);
+                                const diff =
+                                  Number.isFinite(prevQty) && Number.isFinite(currQty)
+                                    ? Math.round((currQty - prevQty) * 1000) / 1000
+                                    : 0;
+                                if (diff > 0) {
+                                  return (
+                                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                                      Prev {line.previousQuantity} (+{diff})
+                                    </span>
+                                  );
+                                }
+                                if (diff < 0) {
+                                  return (
+                                    <span className="font-medium text-amber-600 dark:text-amber-400">
+                                      Prev {line.previousQuantity} ({diff})
+                                    </span>
+                                  );
+                                }
+                                return (
+                                  <span className="text-slate-400">Prev {line.previousQuantity}</span>
+                                );
+                              })()}
+                            </div>
+                          )}
                         </td>
                         <td className="py-2 pr-2">
                           <Input
